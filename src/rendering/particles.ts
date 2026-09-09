@@ -9,7 +9,7 @@ interface Particle {
   maxLife: number;
   size: number;
   color: number;
-  rotation: number;
+  rotation: number;   // tracked for future rotated-rect rendering
   rotSpeed: number;
 }
 
@@ -74,24 +74,23 @@ export function createParticleSystem(): ParticleSystem {
     const dt = ticker.deltaMS / 1000;
     graphics.clear();
 
-    particles = particles.filter(p => {
+    const surviving: Particle[] = [];
+    for (const p of particles) {
       p.x += p.vx;
       p.y += p.vy;
       p.vy += 0.1; // gentle gravity for confetti
       p.life -= dt / p.maxLife;
       p.rotation += p.rotSpeed;
-      if (p.life <= 0) return false;
-
-      const alpha = Math.max(0, p.life);
+      if (p.life <= 0) continue;
+      surviving.push(p);
       graphics.rect(
         p.x - p.size / 2,
         p.y - p.size / 2,
         p.size,
         p.size,
-      ).fill({ color: p.color, alpha });
-
-      return true;
-    });
+      ).fill({ color: p.color, alpha: Math.max(0, p.life) });
+    }
+    particles = surviving;
   }
 
   return {
