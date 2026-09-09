@@ -51,6 +51,7 @@ export function createRoundManager(
   lbUI: LeaderboardUI,
   leaderboard: Leaderboard,
 ): RoundManager {
+  let roundRunning = false;
   let roundNumber = 0;
   let physicsEngine: PhysicsEngine | null = null;
   let arenaWall: ArenaWall | null = null;
@@ -71,6 +72,7 @@ export function createRoundManager(
     }
     activeBalls.forEach(b => b.sprite.destroy());
     activeBalls = [];
+    antiStuckTimer = 0;
     layers.balls.removeChildren();
     particles.clear();
   }
@@ -179,7 +181,10 @@ export function createRoundManager(
 
   async function handleWinner(winner: ActiveBall) {
     stateMgr.transition(GameState.WINNER);
-    if (physicsEngine) physicsEngine.destroy();
+    if (physicsEngine) {
+      physicsEngine.destroy();
+      physicsEngine = null;
+    }
 
     leaderboard.recordWin(winner.country.code);
     playVictoryFanfare();
@@ -199,26 +204,32 @@ export function createRoundManager(
   }
 
   async function startRound() {
-    resumeAudioContext();
-    cleanup();
-    roundNumber += 1;
-    leaderboard.checkDailyReset();
+    if (roundRunning) return;
+    roundRunning = true;
+    try {
+      resumeAudioContext();
+      cleanup();
+      roundNumber += 1;
+      leaderboard.checkDailyReset();
 
-    const accentColor = CONFIG.ACCENT_COLORS[(roundNumber - 1) % CONFIG.ACCENT_COLORS.length];
-    arenaRenderer.setAccentColor(accentColor);
+      const accentColor = CONFIG.ACCENT_COLORS[(roundNumber - 1) % CONFIG.ACCENT_COLORS.length];
+      arenaRenderer.setAccentColor(accentColor);
 
-    physicsEngine = createPhysicsEngine();
-    arenaWall = buildArena(physicsEngine.engine.world, CX, CY, R);
+      physicsEngine = createPhysicsEngine();
+      arenaWall = buildArena(physicsEngine.engine.world, CX, CY, R);
 
-    hud.setRound(roundNumber);
-    hud.setRemaining(CONFIG.BALL_COUNT, CONFIG.BALL_COUNT);
-    stageAnnouncer.reset();
-    particles.clear();
+      hud.setRound(roundNumber);
+      hud.setRemaining(CONFIG.BALL_COUNT, CONFIG.BALL_COUNT);
+      stageAnnouncer.reset();
+      particles.clear();
 
-    await runCountdown();
-    await spawnBalls();
+      await runCountdown();
+      await spawnBalls();
 
-    stateMgr.transition(GameState.BATTLE);
+      stateMgr.transition(GameState.BATTLE);
+    } finally {
+      roundRunning = false;
+    }
   }
 
   function update(ticker: Ticker) {
