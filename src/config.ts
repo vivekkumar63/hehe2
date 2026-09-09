@@ -6,9 +6,9 @@ export const CONFIG = {
   ARENA_CENTER_X: 540,
   ARENA_CENTER_Y: 850,
   ARENA_RADIUS: 460,
-  GAP_DEGREES: 24,
+  GAP_DEGREES: 16,
   GAP_ANGLE: Math.PI / 2,        // 90° = bottom in screen space (y increases downward)
-  GAP_ROTATION_SPEED: 0.4,       // radians per second — full rotation every ~15.7 s
+  GAP_ROTATION_SPEED: 0.8,       // radians per second — full rotation every ~7.85 s
 
   // Physics
   BALL_RADIUS: 28,
