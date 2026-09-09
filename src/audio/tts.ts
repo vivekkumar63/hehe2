@@ -1,7 +1,6 @@
 // src/audio/tts.ts — Web Speech API commentary voice
 let bestVoice: SpeechSynthesisVoice | null = null;
-let isSpeaking  = false;
-let pendingText: string | null = null;
+let isSpeaking = false;
 
 function pickVoice() {
   if (!('speechSynthesis' in window)) return;
@@ -28,14 +27,7 @@ function speakNow(text: string): void {
   utt.volume    = 1.0;
   if (bestVoice) utt.voice = bestVoice;
 
-  utt.onend = utt.onerror = () => {
-    isSpeaking = false;
-    if (pendingText !== null) {
-      const next  = pendingText;
-      pendingText = null;
-      speakNow(next);
-    }
-  };
+  utt.onend = utt.onerror = () => { isSpeaking = false; };
 
   isSpeaking = true;
   window.speechSynthesis.speak(utt);
@@ -46,10 +38,5 @@ export function speak(text: string): void {
   const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
   if (!clean) return;
 
-  if (isSpeaking) {
-    // Store as pending — newest message always wins, old ones are dropped
-    pendingText = clean;
-  } else {
-    speakNow(clean);
-  }
+  if (!isSpeaking) speakNow(clean);
 }
