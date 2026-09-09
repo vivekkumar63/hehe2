@@ -17,7 +17,11 @@ export function createPhysicsEngine(): PhysicsEngine {
     engine,
 
     step(deltaMs: number) {
-      Matter.Engine.update(engine, Math.min(deltaMs, 50));
+      const SUB_STEPS = 2;
+      const dt = Math.min(deltaMs, 50) / SUB_STEPS;
+      for (let i = 0; i < SUB_STEPS; i++) {
+        Matter.Engine.update(engine, dt);
+      }
     },
 
     destroy() {

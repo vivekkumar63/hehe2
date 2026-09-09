@@ -244,9 +244,21 @@ export function createRoundManager(
 
     physicsEngine.step(ticker.deltaMS);
 
-    // Sync sprite positions
+    // Sync sprite positions + enforce minimum speed
     for (const ball of activeBalls) {
       ball.sprite.setPosition(ball.body.position.x, ball.body.position.y);
+      const v = ball.body.velocity;
+      const speed = Math.sqrt(v.x * v.x + v.y * v.y);
+      if (speed < 0.01) {
+        const angle = globalRng() * 2 * Math.PI;
+        Matter.Body.setVelocity(ball.body, {
+          x: Math.cos(angle) * CONFIG.MIN_SPEED,
+          y: Math.sin(angle) * CONFIG.MIN_SPEED,
+        });
+      } else if (speed < CONFIG.MIN_SPEED) {
+        const scale = CONFIG.MIN_SPEED / speed;
+        Matter.Body.setVelocity(ball.body, { x: v.x * scale, y: v.y * scale });
+      }
     }
 
     // Anti-stuck

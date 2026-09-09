@@ -1,6 +1,5 @@
 // src/ui/elimination.ts
 import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
-import { CONFIG } from '../config';
 
 export interface EliminationOverlay {
   container: Container;
@@ -9,89 +8,122 @@ export interface EliminationOverlay {
   destroy(): void;
 }
 
+interface EliminationEntry {
+  name: string;
+  emoji: string;
+  life: number;
+}
+
+const MAX_ENTRIES = 5;
+const ENTRY_LIFETIME = 6000;
+const ENTRY_H = 50;
+const ENTRY_GAP = 4;
+const LIST_X = 728;
+const LIST_Y = 152;
+const LIST_W = 344;
+
 export function createEliminationOverlay(): EliminationOverlay {
   const container = new Container();
-  container.alpha = 0;
-  container.visible = false;
 
-  const W = CONFIG.CANVAS_WIDTH;
+  const entries: EliminationEntry[] = [];
 
-  // Card background
-  const card = new Graphics();
-  card.roundRect(W - 280, 125, 260, 120, 12)
-    .fill({ color: 0x1a0000, alpha: 0.92 });
-  card.setStrokeStyle({ width: 2, color: 0xff2200, alpha: 0.8 });
-  card.roundRect(W - 280, 125, 260, 120, 12).stroke();
-  container.addChild(card);
-
-  // Screen edge flash line
-  const edgeFlash = new Graphics();
-  edgeFlash.rect(W - 6, 0, 6, CONFIG.CANVAS_HEIGHT)
-    .fill({ color: 0xff2200, alpha: 0.6 });
-  container.addChild(edgeFlash);
-
-  const elimStyle = new TextStyle({
+  const elimLabelStyle = new TextStyle({
     fontFamily: 'Arial Black, Arial, sans-serif',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 11,
     fill: 0xff4444,
     letterSpacing: 3,
   });
-  const emojiStyle = new TextStyle({ fontSize: 36 });
   const nameStyle = new TextStyle({
     fontFamily: 'Arial Black, Arial, sans-serif',
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: 'bold',
     fill: 0xffffff,
-    letterSpacing: 2,
+    letterSpacing: 1,
   });
+  const emojiStyle = new TextStyle({ fontSize: 26 });
 
-  const elimText = new Text({ text: 'ELIMINATED', style: elimStyle });
-  elimText.anchor.set(0.5, 0);
-  elimText.x = W - 150;
-  elimText.y = 132;
+  type Slot = {
+    slotContainer: Container;
+    emojiText: Text;
+    nameText: Text;
+  };
 
-  const emojiText = new Text({ text: '', style: emojiStyle });
-  emojiText.anchor.set(0.5, 0);
-  emojiText.x = W - 180;
-  emojiText.y = 155;
+  const slots: Slot[] = [];
 
-  const nameText = new Text({ text: '', style: nameStyle });
-  nameText.anchor.set(0, 0);
-  nameText.x = W - 155;
-  nameText.y = 165;
+  for (let i = 0; i < MAX_ENTRIES; i++) {
+    const slotContainer = new Container();
+    slotContainer.visible = false;
 
-  container.addChild(elimText, emojiText, nameText);
+    // Dark card background
+    const bg = new Graphics();
+    bg.roundRect(0, 0, LIST_W, ENTRY_H, 6).fill({ color: 0x0d0108, alpha: 0.92 });
+    bg.setStrokeStyle({ width: 1, color: 0xff3300, alpha: 0.45 });
+    bg.roundRect(0, 0, LIST_W, ENTRY_H, 6).stroke();
 
-  let life = 0;
-  let active = false;
+    // Left red accent bar
+    const accentBar = new Graphics();
+    accentBar.roundRect(0, 0, 5, ENTRY_H, 2).fill({ color: 0xff2200, alpha: 1 });
+
+    // "✖ ELIMINATED" label (top)
+    const elimLabel = new Text({ text: '✖ ELIMINATED', style: elimLabelStyle });
+    elimLabel.anchor.set(0, 0);
+    elimLabel.x = 55;
+    elimLabel.y = 7;
+
+    // Country name (bottom of card)
+    const nameText = new Text({ text: '', style: nameStyle });
+    nameText.anchor.set(0, 1);
+    nameText.x = 55;
+    nameText.y = ENTRY_H - 7;
+
+    // Flag emoji (left)
+    const emojiText = new Text({ text: '', style: emojiStyle });
+    emojiText.anchor.set(0, 0.5);
+    emojiText.x = 12;
+    emojiText.y = ENTRY_H / 2;
+
+    slotContainer.addChild(bg, accentBar, elimLabel, nameText, emojiText);
+    slotContainer.x = LIST_X;
+    container.addChild(slotContainer);
+    slots.push({ slotContainer, emojiText, nameText });
+  }
+
+  function refresh() {
+    for (let i = 0; i < MAX_ENTRIES; i++) {
+      const slot = slots[i];
+      if (i >= entries.length) {
+        slot.slotContainer.visible = false;
+        continue;
+      }
+      const entry = entries[i];
+      slot.slotContainer.visible = true;
+      slot.emojiText.text = entry.emoji;
+      slot.nameText.text = entry.name;
+      slot.slotContainer.y = LIST_Y + i * (ENTRY_H + ENTRY_GAP);
+
+      // Newest brightest, older progressively dimmer
+      const ageFade = 1 - i * 0.14;
+      const lifeFade = entry.life < 1200 ? entry.life / 1200 : 1;
+      slot.slotContainer.alpha = Math.max(0.1, ageFade * lifeFade);
+    }
+  }
 
   return {
     container,
 
     show(countryName, countryEmoji) {
-      emojiText.text = countryEmoji;
-      nameText.text = countryName;
-      life = CONFIG.ELIMINATION_DISPLAY_MS;
-      active = true;
-      container.visible = true;
-      container.alpha = 1;
+      entries.unshift({ name: countryName, emoji: countryEmoji, life: ENTRY_LIFETIME });
+      if (entries.length > MAX_ENTRIES) entries.pop();
+      refresh();
     },
 
     update(ticker) {
-      if (!active) return;
-      life -= ticker.deltaMS;
-      if (life <= 0) {
-        active = false;
-        container.visible = false;
-        return;
+      if (entries.length === 0) return;
+      for (let i = entries.length - 1; i >= 0; i--) {
+        entries[i].life -= ticker.deltaMS;
+        if (entries[i].life <= 0) entries.splice(i, 1);
       }
-      // Fade out last 400ms
-      if (life < 400) {
-        container.alpha = life / 400;
-      } else {
-        container.alpha = 1;
-      }
+      refresh();
     },
 
     destroy: () => container.destroy({ children: true }),
