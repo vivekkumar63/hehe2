@@ -14,10 +14,7 @@ async function loadFlagTexture(code: string): Promise<Texture> {
     textureCache.set(code, tex);
     return tex;
   } catch {
-    // Fallback: colored circle texture if flag fails to load
-    const fallback = Texture.WHITE;
-    textureCache.set(code, fallback);
-    return fallback;
+    return Texture.WHITE;
   }
 }
 
@@ -98,6 +95,7 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
           container.y = startY + uy * progress * 200;
           container.alpha = 1 - progress;
           if (progress >= 1) {
+            (globalThis as unknown as { __pixiTicker?: Ticker }).__pixiTicker?.remove(tick);
             container.parent?.removeChild(container);
             resolve();
           }
