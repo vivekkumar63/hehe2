@@ -85,7 +85,10 @@ export function createHUD(): HUD {
       // Animate remaining counter pulse
       if (remainingScaleTarget !== remainingScale) {
         remainingScale += (remainingScaleTarget - remainingScale) * 0.15;
-        if (Math.abs(remainingScale - remainingScaleTarget) < 0.01) remainingScaleTarget = 1;
+        if (Math.abs(remainingScale - remainingScaleTarget) < 0.01) {
+          remainingScale = remainingScaleTarget;
+          remainingScaleTarget = 1;
+        }
         remainingText.scale.set(remainingScale);
       }
     },
