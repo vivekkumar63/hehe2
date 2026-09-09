@@ -91,7 +91,7 @@ export function createArenaRenderer(): ArenaRenderer {
   let elapsed = 0;
 
   function update(ticker: Ticker) {
-    elapsed += ticker.deltaMS;
+    elapsed = (elapsed + ticker.deltaMS) % 3000;
     const t = elapsed / 1000;
     const pulseAlpha = 0.15 + 0.1 * Math.sin(t * (2 * Math.PI) / 3);
 

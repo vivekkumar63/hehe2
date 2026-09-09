@@ -83,7 +83,8 @@ export function createBackground(): Background {
   let elapsed = 0;
 
   function update(ticker: Ticker) {
-    elapsed += ticker.deltaMS;
+    // Wrap at one full animation cycle (~7854ms) to prevent float precision loss on 24/7 streams
+    elapsed = (elapsed + ticker.deltaMS) % 7854;
     const t = elapsed / 1000;
 
     pGraphics.clear();
