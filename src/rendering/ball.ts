@@ -87,7 +87,8 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
 
       await new Promise<void>(resolve => {
         const startTime = performance.now();
-        let rafId: number;
+        let rafId = 0;
+        let done = false;
 
         function tick() {
           const elapsed = performance.now() - startTime;
@@ -96,6 +97,7 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
           container.y = startY + uy * progress * 200;
           container.alpha = 1 - progress;
           if (progress >= 1) {
+            done = true;
             container.parent?.removeChild(container);
             resolve();
             return;
@@ -105,7 +107,9 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
 
         rafId = requestAnimationFrame(tick);
         setTimeout(() => {
+          if (done) return;
           cancelAnimationFrame(rafId);
+          container.parent?.removeChild(container);
           resolve();
         }, 500);
       });
