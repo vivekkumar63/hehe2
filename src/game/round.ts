@@ -17,6 +17,7 @@ import { EliminationOverlay } from '../ui/elimination';
 import { StageAnnouncer } from '../ui/stages';
 import { WinnerScreen } from '../ui/winner';
 import { LeaderboardUI } from '../ui/leaderboard-ui';
+import { EngagementOverlay } from '../ui/engagement';
 import { RenderLayers } from '../rendering/app';
 import {
   playCountdownBeep,
@@ -50,6 +51,7 @@ export function createRoundManager(
   winnerScreen: WinnerScreen,
   lbUI: LeaderboardUI,
   leaderboard: Leaderboard,
+  engagementOverlay: EngagementOverlay,
 ): RoundManager {
   let roundRunning = false;
   let roundNumber = 0;
@@ -224,6 +226,7 @@ export function createRoundManager(
       stageAnnouncer.reset();
       particles.clear();
 
+      await engagementOverlay.show();
       await runCountdown();
       spawnBalls();
 

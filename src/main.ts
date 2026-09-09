@@ -7,6 +7,7 @@ import { createEliminationOverlay } from './ui/elimination';
 import { createStageAnnouncer } from './ui/stages';
 import { createWinnerScreen } from './ui/winner';
 import { createLeaderboardUI } from './ui/leaderboard-ui';
+import { createEngagementOverlay } from './ui/engagement';
 import { createStateManager } from './game/state';
 import { createLeaderboard } from './game/leaderboard';
 import { createRoundManager } from './game/round';
@@ -35,6 +36,7 @@ async function main() {
   const stageAnnouncer = createStageAnnouncer();
   const winnerScreen = createWinnerScreen();
   const lbUI = createLeaderboardUI();
+  const engagementOverlay = createEngagementOverlay();
   const stateMgr = createStateManager();
   const leaderboard = createLeaderboard();
 
@@ -46,13 +48,15 @@ async function main() {
   layers.ui.addChild(elimOverlay.container);
   layers.ui.addChild(stageAnnouncer.container);
   layers.ui.addChild(lbUI.container);
-  // winnerScreen goes to overlay so it renders above all UI during end-of-round
+  // winner + engagement go to overlay so they render above all game UI
   layers.overlay.addChild(winnerScreen.container);
+  layers.overlay.addChild(engagementOverlay.container);
 
   // Create round manager
   const roundMgr = createRoundManager(
     stateMgr, layers, particles, arenaRenderer,
     hud, elimOverlay, stageAnnouncer, winnerScreen, lbUI, leaderboard,
+    engagementOverlay,
   );
 
   // Single ticker update loop
@@ -64,6 +68,7 @@ async function main() {
     elimOverlay.update(ticker);
     stageAnnouncer.update(ticker);
     winnerScreen.update(ticker);
+    engagementOverlay.update(ticker);
     roundMgr.update(ticker);
   }
   app.ticker.add(tickerFn);
