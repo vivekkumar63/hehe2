@@ -91,10 +91,8 @@ export function createStageAnnouncer(): StageAnnouncer {
 
       if (phase === 'in') {
         container.alpha = Math.min(1, container.alpha + dt / 300);
-        const s = 0.7 + 0.3 * Math.min(1, (2000 - life - (2000 - 300)) / 300);
-        container.scale.set(Math.min(1, 0.7 + (1 - 0.7) * (1 - Math.max(0, (life - 1700) / 300))));
+        container.scale.set(Math.min(1, 0.7 + 0.3 * (1 - Math.max(0, (life - 1700) / 300))));
         if (container.alpha >= 1) phase = 'hold';
-        void s;
       } else if (phase === 'hold' && life < 500) {
         phase = 'out';
       } else if (phase === 'out') {

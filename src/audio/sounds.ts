@@ -76,6 +76,6 @@ export function playVictoryFanfare(): void {
 
 export function resumeAudioContext(): void {
   if (audioCtx?.state === 'suspended') {
-    audioCtx.resume().catch(() => { /* ignore */ });
+    audioCtx.resume().catch((err) => { console.warn('AudioContext resume failed:', err); });
   }
 }
