@@ -88,15 +88,13 @@ export function createRoundManager(
     await delay(500);
   }
 
-  async function spawnBalls() {
+  function spawnBalls() {
     const rng = seedrandom(roundNumber.toString());
     globalRng = rng;
     const goldenAngle = 2.399963;
     const safeR = R - CONFIG.BALL_RADIUS * 3;
     const engine = physicsEngine!;
 
-    // Create all physics bodies synchronously first
-    const spawns: Array<{ country: Country; body: Matter.Body }> = [];
     for (let i = 0; i < CONFIG.BALL_COUNT; i++) {
       const t = i / CONFIG.BALL_COUNT;
       const r = safeR * Math.sqrt(t) * 0.85;
@@ -118,15 +116,9 @@ export function createRoundManager(
         y: speed * Math.sin(dir),
       });
       Matter.World.add(engine.engine.world, body);
-      spawns.push({ country: COUNTRIES[i], body });
-    }
 
-    // Load all sprites in parallel (2s timeout per flag, falls back to white)
-    const sprites = await Promise.all(spawns.map(s => createBallSprite(s.country)));
-
-    for (let i = 0; i < spawns.length; i++) {
-      const { country, body } = spawns[i];
-      const sprite = sprites[i];
+      const country = COUNTRIES[i];
+      const sprite = createBallSprite(country);
       sprite.setPosition(body.position.x, body.position.y);
       layers.balls.addChild(sprite.container);
       activeBalls.push({ country, body, sprite });
@@ -230,7 +222,7 @@ export function createRoundManager(
       particles.clear();
 
       await runCountdown();
-      await spawnBalls();
+      spawnBalls();
 
       stateMgr.transition(GameState.BATTLE);
     } finally {

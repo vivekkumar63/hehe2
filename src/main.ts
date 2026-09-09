@@ -1,4 +1,3 @@
-import { Assets } from 'pixi.js';
 import { createApp } from './rendering/app';
 import { createBackground } from './rendering/background';
 import { createArenaRenderer } from './rendering/arena';
@@ -12,7 +11,6 @@ import { createStateManager } from './game/state';
 import { createLeaderboard } from './game/leaderboard';
 import { createRoundManager } from './game/round';
 import { resumeAudioContext } from './audio/sounds';
-import { COUNTRIES, getFlagUrl } from './countries';
 
 declare global {
   interface Window {
@@ -50,14 +48,6 @@ async function main() {
   layers.ui.addChild(lbUI.container);
   // winnerScreen goes to overlay so it renders above all UI during end-of-round
   layers.overlay.addChild(winnerScreen.container);
-
-  // Pre-warm PixiJS texture cache with local flag assets
-  const flagUrls = COUNTRIES.map(c => getFlagUrl(c.code));
-  try {
-    await Assets.load(flagUrls);
-  } catch {
-    // flags load lazily inside createBallSprite
-  }
 
   // Create round manager
   const roundMgr = createRoundManager(

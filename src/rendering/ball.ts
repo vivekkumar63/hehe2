@@ -1,25 +1,39 @@
 // src/rendering/ball.ts
-import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CONFIG } from '../config';
-import { Country, getFlagUrl } from '../countries';
+import { Country } from '../countries';
 
 const textureCache = new Map<string, Texture>();
 
-async function loadFlagTexture(code: string): Promise<Texture> {
-  const cached = textureCache.get(code);
+function generateFlagTexture(country: Country): Texture {
+  const cached = textureCache.get(country.code);
   if (cached) return cached;
-  const url = getFlagUrl(code);
-  try {
-    const tex = await Assets.load<Texture>(url);
-    textureCache.set(code, tex);
-    return tex;
-  } catch {
-    return Texture.WHITE;
-  }
-}
 
-export async function preloadAllFlags(countries: Country[]): Promise<void> {
-  await Promise.allSettled(countries.map(c => loadFlagTexture(c.code)));
+  const d = CONFIG.BALL_RADIUS * 2;
+  const r = CONFIG.BALL_RADIUS;
+  const canvas = document.createElement('canvas');
+  canvas.width = d;
+  canvas.height = d;
+  const ctx = canvas.getContext('2d')!;
+
+  // Clip all drawing to a circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(r, r, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Draw horizontal stripes
+  const stripeH = d / country.stripes.length;
+  country.stripes.forEach((color, i) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, Math.floor(i * stripeH), d, Math.ceil(stripeH) + 1);
+  });
+
+  ctx.restore();
+
+  const texture = Texture.from(canvas);
+  textureCache.set(country.code, texture);
+  return texture;
 }
 
 export interface BallSprite {
@@ -30,39 +44,34 @@ export interface BallSprite {
   destroy(): void;
 }
 
-export async function createBallSprite(country: Country): Promise<BallSprite> {
+export function createBallSprite(country: Country): BallSprite {
   const r = CONFIG.BALL_RADIUS;
   const container = new Container();
 
-  const flagTex = await loadFlagTexture(country.code);
-
-  // Circular mask
-  const mask = new Graphics();
-  mask.circle(0, 0, r - 1).fill(0xffffff);
-
-  // Flag sprite (fill the circle)
+  // Flag (canvas-generated circular stripe texture)
+  const flagTex = generateFlagTexture(country);
   const flagSprite = new Sprite(flagTex);
   flagSprite.width = r * 2;
   flagSprite.height = r * 2;
   flagSprite.anchor.set(0.5);
-  flagSprite.mask = mask;
 
-  // Rim
+  // Accent rim
+  const accentHex = parseInt(country.accent.replace('#', ''), 16);
   const rim = new Graphics();
-  rim.setStrokeStyle({ width: 2, color: 0xffffff, alpha: 0.5 });
+  rim.setStrokeStyle({ width: 2, color: accentHex, alpha: 0.85 });
   rim.circle(0, 0, r - 1).stroke();
 
-  // Specular highlight (3D illusion)
+  // Sphere shading: specular highlight
   const highlight = new Graphics();
   highlight.ellipse(-r * 0.2, -r * 0.28, r * 0.45, r * 0.32)
-    .fill({ color: 0xffffff, alpha: 0.22 });
+    .fill({ color: 0xffffff, alpha: 0.28 });
 
-  // Shadow
-  const shadow = new Graphics();
-  shadow.ellipse(r * 0.15, r * 0.2, r * 0.5, r * 0.35)
-    .fill({ color: 0x000022, alpha: 0.3 });
+  // Sphere shading: limb shadow
+  const limb = new Graphics();
+  limb.ellipse(r * 0.15, r * 0.2, r * 0.5, r * 0.35)
+    .fill({ color: 0x000022, alpha: 0.28 });
 
-  container.addChild(mask, flagSprite, shadow, rim, highlight);
+  container.addChild(flagSprite, limb, rim, highlight);
   container.label = country.code;
 
   return {
