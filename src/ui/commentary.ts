@@ -44,7 +44,7 @@ const IDLE: string[] = [
   'WHO WILL BE CROWNED CHAMPION TODAY?',
 ];
 
-export const CTA: string[] = [
+const CTA: string[] = [
   'IF YOU ARE ENJOYING THE SHOW, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
   'HEY — YOUR SUPPORT MEANS EVERYTHING — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
   'ENJOYING WORLD FLAG SURVIVAL? HIT THAT LIKE BUTTON AND SUBSCRIBE FOR MORE!',
@@ -202,52 +202,73 @@ export function createCommentaryBar(): CommentaryBar {
   container.addChild(footer);
 
   // ── Commentary state ─────────────────────────────────────────────────
+  // Two modes: 'idle' (cycles generic hype) and 'event' (shows game event).
+  // Events show immediately and block further events until they expire.
+  // No queue — late arrivals are dropped, keeping text in sync with gameplay.
 
-  const queue: string[] = [];
-  let idleIdx    = 0;
-  let cycleTimer = 0;
-  let ctaTimer   = 0;
-  let fading     = false;
+  const EVENT_MS = 3200;   // how long an event line holds before returning to idle
+  const IDLE_MS  = CYCLE_MS;
+
+  let mode: 'idle' | 'event' = 'idle';
+  let timer    = 0;
+  let ctaTimer = 0;
+  let idleIdx  = 0;
 
   function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  function enqueue(text: string) {
-    queue.push(text);
-    if (cycleTimer > FADE_MS) cycleTimer = CYCLE_MS - FADE_MS; // speed up to next slot
-  }
-
-  function showNext() {
-    const text = queue.length > 0 ? queue.shift()! : IDLE[idleIdx++ % IDLE.length];
+  function showText(text: string) {
     commentText.text  = text;
     commentText.alpha = 1;
-    cycleTimer = 0;
-    fading     = false;
     speak(text);
   }
 
-  showNext();
+  function startIdle() {
+    mode  = 'idle';
+    timer = 0;
+    showText(IDLE[idleIdx++ % IDLE.length]);
+  }
+
+  startIdle();
 
   return {
     container,
 
-    addMessage: enqueue,
+    // Called for game events (eliminations, stages, winner, round start).
+    // Shows immediately; drops the message if an event is already on screen.
+    addMessage(text: string) {
+      if (mode === 'event') return; // busy — drop to stay in sync
+      mode  = 'event';
+      timer = 0;
+      showText(text);
+    },
 
     update(ticker: Ticker) {
-      cycleTimer += ticker.deltaMS;
-      ctaTimer   += ticker.deltaMS;
+      timer    += ticker.deltaMS;
+      ctaTimer += ticker.deltaMS;
 
-      // Fire CTA every 60 seconds
+      if (mode === 'event') {
+        // Fade out in the last FADE_MS of the hold window
+        if (timer >= EVENT_MS - FADE_MS) {
+          commentText.alpha = Math.max(0, 1 - (timer - (EVENT_MS - FADE_MS)) / FADE_MS);
+        }
+        if (timer >= EVENT_MS) startIdle();
+        return;
+      }
+
+      // Idle mode: cycle text + handle CTA timer
       if (ctaTimer >= CTA_INTERVAL_MS) {
         ctaTimer = 0;
-        enqueue(rand(CTA));
+        // Treat CTA like an event so it shows immediately and holds for EVENT_MS
+        mode  = 'event';
+        timer = 0;
+        showText(rand(CTA));
+        return;
       }
 
-      if (!fading && cycleTimer >= CYCLE_MS - FADE_MS) fading = true;
-      if (fading) {
-        const t = (cycleTimer - (CYCLE_MS - FADE_MS)) / FADE_MS;
-        commentText.alpha = Math.max(0, 1 - t);
-        if (cycleTimer >= CYCLE_MS) showNext();
+      if (timer >= IDLE_MS - FADE_MS) {
+        commentText.alpha = Math.max(0, 1 - (timer - (IDLE_MS - FADE_MS)) / FADE_MS);
       }
+      if (timer >= IDLE_MS) startIdle();
     },
 
     destroy: () => container.destroy({ children: true }),

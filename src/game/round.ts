@@ -21,7 +21,6 @@ import { RecentWinnersWidget } from '../ui/recent-winners';
 import { CommentaryBar } from '../ui/commentary';
 import { EngagementOverlay } from '../ui/engagement';
 import { RenderLayers } from '../rendering/app';
-import { CTA } from '../ui/commentary';
 import {
   playCountdownBeep,
   playElimination,
@@ -320,7 +319,6 @@ export function createRoundManager(
       particles.clear();
 
       commentary.addMessage(rand(START_LINES));
-      commentary.addMessage(rand(CTA));   // CTA at every round start
 
       await engagementOverlay.show();
       await runCountdown();
