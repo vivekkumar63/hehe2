@@ -17,7 +17,7 @@ export function createPhysicsEngine(): PhysicsEngine {
     engine,
 
     step(deltaMs: number) {
-      Matter.Engine.update(engine, deltaMs);
+      Matter.Engine.update(engine, Math.min(deltaMs, 50));
     },
 
     destroy() {

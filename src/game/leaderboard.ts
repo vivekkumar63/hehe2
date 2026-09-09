@@ -59,7 +59,12 @@ export function createLeaderboard(): Leaderboard {
     },
 
     getStats() {
-      return stats;
+      return {
+        ...stats,
+        totalWins: { ...stats.totalWins },
+        dailyWins: { ...stats.dailyWins },
+        recentWinners: [...stats.recentWinners],
+      } as Readonly<Stats>;
     },
 
     getTopCountries(n) {
