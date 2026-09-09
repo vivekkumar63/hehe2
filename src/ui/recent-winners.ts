@@ -10,54 +10,72 @@ export interface RecentWinnersWidget {
   destroy(): void;
 }
 
-const WIDGET_W   = 510;
-const WIDGET_H   = 136;
-const LABEL_H    = 44;
-const SCROLL_X   = 12;
-const SCROLL_W   = WIDGET_W - 24;
-const SCROLL_Y   = LABEL_H;
-const SCROLL_H   = WIDGET_H - LABEL_H - 8;
-const ENTRY_W    = 165;   // fixed width per winner slot
-const ENTRY_GAP  = 18;
-const SPEED      = 55;    // px / s
+const WIDGET_W  = 540;
+const WIDGET_H  = 238;   // 148+238=386 — just above arena top at y=390
+const LABEL_H   = 48;
+const SCROLL_H  = WIDGET_H - LABEL_H - 6;
+const ENTRY_H   = 60;
+const LOOP_GAP  = SCROLL_H;    // blank pause before loop restarts
+const SPEED     = 46;          // px / s upward
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+function winsColor(wins: number): number {
+  if (wins >= 5) return 0xffd700;
+  if (wins >= 3) return 0x00ccff;
+  if (wins >= 2) return 0x7ecaff;
+  return 0x8899bb;
+}
 
 export function createRecentWinnersWidget(): RecentWinnersWidget {
   const container = new Container();
   container.x = 10;
   container.y = 148;
+  container.visible = false; // hidden until first win is recorded
 
   // Background
   const bg = new Graphics();
   bg.roundRect(0, 0, WIDGET_W, WIDGET_H, 14)
-    .fill({ color: 0x020812, alpha: 0.85 });
+    .fill({ color: 0x020812, alpha: 0.88 });
   bg.setStrokeStyle({ width: 2, color: 0x00d4ff, alpha: 0.5 });
   bg.roundRect(0, 0, WIDGET_W, WIDGET_H, 14).stroke();
   container.addChild(bg);
 
-  // Label
+  // Header bar
+  const headerBg = new Graphics();
+  headerBg.roundRect(0, 0, WIDGET_W, LABEL_H, 14)
+    .fill({ color: 0x00d4ff, alpha: 0.12 });
+  container.addChild(headerBg);
+
   const label = new Text({
-    text: '🏆 RECENT WINS',
+    text: '🏆  WIN STANDINGS',
     style: new TextStyle({
       fontFamily: 'Arial Black, Arial, sans-serif',
-      fontSize: 18,
+      fontSize: 20,
       fontWeight: 'bold',
       fill: 0x00d4ff,
-      letterSpacing: 2,
+      letterSpacing: 3,
+      dropShadow: { color: 0x00d4ff, blur: 10, distance: 0, alpha: 0.6, angle: 0 },
     }),
   });
-  label.x = 14;
-  label.y = 10;
+  label.x = 16;
+  label.y = (LABEL_H - 22) / 2;
   container.addChild(label);
 
-  // Mask rectangle for scrolling area
+  // Divider under header
+  const hDivider = new Graphics();
+  hDivider.rect(0, LABEL_H, WIDGET_W, 1).fill({ color: 0x00d4ff, alpha: 0.25 });
+  container.addChild(hDivider);
+
+  // Mask for scroll area
   const scrollMask = new Graphics();
-  scrollMask.rect(SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H).fill({ color: 0xffffff });
+  scrollMask.rect(0, LABEL_H + 1, WIDGET_W, SCROLL_H).fill({ color: 0xffffff });
   container.addChild(scrollMask);
 
-  // Ticker wrapper (will be masked)
+  // Ticker wrapper
   const tickerWrap = new Container();
-  tickerWrap.x = SCROLL_X;
-  tickerWrap.y = SCROLL_Y;
+  tickerWrap.x = 0;
+  tickerWrap.y = LABEL_H + 1;
   tickerWrap.mask = scrollMask;
   container.addChild(tickerWrap);
 
@@ -66,50 +84,81 @@ export function createRecentWinnersWidget(): RecentWinnersWidget {
   tickerWrap.addChild(copy1);
   tickerWrap.addChild(copy2);
 
-  // "no wins yet" placeholder
-  const emptyLabel = new Text({
-    text: 'No winners yet this session',
-    style: new TextStyle({
-      fontFamily: 'Arial, sans-serif',
-      fontSize: 16,
-      fill: 0x336688,
-      letterSpacing: 1,
-    }),
-  });
-  emptyLabel.x = 4;
-  emptyLabel.y = (SCROLL_H - 16) / 2;
-  tickerWrap.addChild(emptyLabel);
+  let contentHeight = SCROLL_H + LOOP_GAP;
+  let hasEntries    = false;
+  let scrollY       = 0;
 
-  let contentWidth = SCROLL_W;
-  let hasEntries   = false;
-  let scrollX      = 0;
-
-  function buildCopy(target: Container, entries: { emoji: string; name: string }[]) {
+  function buildCopy(
+    target: Container,
+    entries: Array<{ rank: number; emoji: string; name: string; wins: number }>,
+  ) {
     target.removeChildren();
     for (let i = 0; i < entries.length; i++) {
-      const x = i * (ENTRY_W + ENTRY_GAP);
+      const e = entries[i];
+      const y = i * ENTRY_H;
 
-      const emojiT = new Text({
-        text: entries[i].emoji,
-        style: new TextStyle({ fontSize: 38 }),
-      });
-      emojiT.x = x;
-      emojiT.y = (SCROLL_H - 40) / 2;
-      target.addChild(emojiT);
+      // Row bg (alternating)
+      if (i % 2 === 0) {
+        const rowBg = new Graphics();
+        rowBg.rect(4, y + 2, WIDGET_W - 8, ENTRY_H - 4).fill({ color: 0xffffff, alpha: 0.03 });
+        target.addChild(rowBg);
+      }
 
-      const nameT = new Text({
-        text: entries[i].name,
+      // Medal / rank
+      const medalStr = e.rank <= 3 ? MEDALS[e.rank - 1] : `${e.rank}.`;
+      const medalT = new Text({
+        text: medalStr,
         style: new TextStyle({
           fontFamily: 'Arial Black, Arial, sans-serif',
-          fontSize: 15,
+          fontSize: e.rank <= 3 ? 28 : 22,
+          fontWeight: 'bold',
+          fill: e.rank === 1 ? 0xffd700 : e.rank === 2 ? 0xd8d8e8 : e.rank === 3 ? 0xdd9944 : 0x8899bb,
+        }),
+      });
+      medalT.x = 8;
+      medalT.y = y + (ENTRY_H - (e.rank <= 3 ? 30 : 24)) / 2;
+      target.addChild(medalT);
+
+      // Flag emoji
+      const emojiT = new Text({
+        text: e.emoji,
+        style: new TextStyle({ fontSize: 40 }),
+      });
+      emojiT.x = 54;
+      emojiT.y = y + (ENTRY_H - 42) / 2;
+      target.addChild(emojiT);
+
+      // Country name
+      const nameT = new Text({
+        text: e.name,
+        style: new TextStyle({
+          fontFamily: 'Arial Black, Arial, sans-serif',
+          fontSize: 22,
           fontWeight: 'bold',
           fill: 0xeef4ff,
           letterSpacing: 1,
         }),
       });
-      nameT.x = x + 46;
-      nameT.y = (SCROLL_H - 16) / 2;
+      nameT.x = 108;
+      nameT.y = y + (ENTRY_H - 24) / 2;
       target.addChild(nameT);
+
+      // Wins badge
+      const winsLabel = e.wins === 1 ? '1 WIN' : `${e.wins} WINS`;
+      const winsT = new Text({
+        text: winsLabel,
+        style: new TextStyle({
+          fontFamily: 'Arial Black, Arial, sans-serif',
+          fontSize: 20,
+          fontWeight: 'bold',
+          fill: winsColor(e.wins),
+          letterSpacing: 1,
+        }),
+      });
+      winsT.anchor.set(1, 0.5);
+      winsT.x = WIDGET_W - 14;
+      winsT.y = y + ENTRY_H / 2;
+      target.addChild(winsT);
     }
   }
 
@@ -117,36 +166,40 @@ export function createRecentWinnersWidget(): RecentWinnersWidget {
     container,
 
     refresh(lb: Leaderboard) {
-      const winners = lb.getStats().recentWinners;
-      emptyLabel.visible = winners.length === 0;
-      hasEntries = winners.length > 0;
-
-      if (!hasEntries) {
-        copy1.removeChildren();
-        copy2.removeChildren();
+      const top = lb.getTopCountries(200);
+      if (top.length === 0) {
+        container.visible = false;
+        hasEntries = false;
         return;
       }
+      container.visible = true;
+      hasEntries = true;
 
-      const entries = winners.map(code => {
-        const c = COUNTRIES.find(x => x.code === code);
-        return { emoji: c?.emoji ?? '🏳', name: c?.name ?? code };
+      const entries = top.map((t, i) => {
+        const c = COUNTRIES.find(x => x.code === t.code);
+        return {
+          rank: i + 1,
+          emoji: c?.emoji ?? '🏳',
+          name: c?.name ?? t.code,
+          wins: t.wins,
+        };
       });
 
-      contentWidth = entries.length * (ENTRY_W + ENTRY_GAP) + ENTRY_GAP;
+      contentHeight = entries.length * ENTRY_H + LOOP_GAP;
       buildCopy(copy1, entries);
       buildCopy(copy2, entries);
 
-      scrollX    = 0;
-      copy1.x    = 0;
-      copy2.x    = contentWidth;
+      scrollY  = 0;
+      copy1.y  = 0;
+      copy2.y  = contentHeight;
     },
 
     update(ticker: Ticker) {
       if (!hasEntries) return;
-      scrollX -= SPEED * ticker.deltaMS / 1000;
-      if (scrollX <= -contentWidth) scrollX += contentWidth;
-      copy1.x = scrollX;
-      copy2.x = scrollX + contentWidth;
+      scrollY -= SPEED * ticker.deltaMS / 1000;
+      if (scrollY <= -contentHeight) scrollY += contentHeight;
+      copy1.y = scrollY;
+      copy2.y = scrollY + contentHeight;
     },
 
     destroy: () => container.destroy({ children: true }),
