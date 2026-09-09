@@ -1,5 +1,5 @@
 // src/rendering/ball.ts
-import { Assets, Container, Graphics, Sprite, Texture, Ticker } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CONFIG } from '../config';
 import { Country, getFlagUrl } from '../countries';
 
@@ -75,7 +75,6 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
     },
 
     async playExitAnimation() {
-      // Ball flies outward for 400ms then disappears
       const startX = container.x;
       const startY = container.y;
       const cx = CONFIG.ARENA_CENTER_X;
@@ -87,23 +86,26 @@ export async function createBallSprite(country: Country): Promise<BallSprite> {
       const uy = dy / dist;
 
       await new Promise<void>(resolve => {
-        let t = 0;
-        function tick(ticker: Ticker) {
-          t += ticker.deltaMS;
-          const progress = Math.min(t / 400, 1);
+        const startTime = performance.now();
+        let rafId: number;
+
+        function tick() {
+          const elapsed = performance.now() - startTime;
+          const progress = Math.min(elapsed / 400, 1);
           container.x = startX + ux * progress * 200;
           container.y = startY + uy * progress * 200;
           container.alpha = 1 - progress;
           if (progress >= 1) {
-            (globalThis as unknown as { __pixiTicker?: Ticker }).__pixiTicker?.remove(tick);
             container.parent?.removeChild(container);
             resolve();
+            return;
           }
+          rafId = requestAnimationFrame(tick);
         }
-        // Attach to global ticker temporarily
-        (globalThis as unknown as { __pixiTicker?: Ticker }).__pixiTicker?.add(tick);
+
+        rafId = requestAnimationFrame(tick);
         setTimeout(() => {
-          (globalThis as unknown as { __pixiTicker?: Ticker }).__pixiTicker?.remove(tick);
+          cancelAnimationFrame(rafId);
           resolve();
         }, 500);
       });
