@@ -26,14 +26,13 @@ export const CONFIG = {
   ANTI_STUCK_IMPULSE: 2,
 
   // Timing (ms)
-  COUNTDOWN_DURATION: 4000,
+  COUNTDOWN_DURATION_MS: 4000,
   ELIMINATION_DISPLAY_MS: 1500,
   WINNER_DISPLAY_MS: 6000,
   LEADERBOARD_DISPLAY_MS: 2500,
   PRE_ROUND_DELAY_MS: 3000,
 
   // Visual
-  BALL_DIAMETER: 56,             // BALL_RADIUS * 2, used for sprite sizing
   ACCENT_COLORS: [
     0x00d4ff, // cyan
     0xb44dff, // purple
@@ -43,3 +42,5 @@ export const CONFIG = {
     0xff8800, // orange
   ] as const,
 } as const;
+
+export const BALL_DIAMETER = CONFIG.BALL_RADIUS * 2;

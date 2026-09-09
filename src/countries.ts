@@ -111,6 +111,6 @@ export const COUNTRIES: Country[] = [
   { code: 'to', name: 'TONGA', emoji: '🇹🇴' },
 ];
 
-export function getFlagUrl(code: string): string {
+export function getFlagUrl(code: Country['code']): string {
   return `https://flagcdn.com/w80/${code}.png`;
 }
