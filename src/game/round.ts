@@ -167,6 +167,13 @@ export function createRoundManager(
     const safeR = R - CONFIG.BALL_RADIUS * 3;
     const engine = physicsEngine!;
 
+    // Shuffle country order so no country is locked to the same spawn position
+    const order = Array.from({ length: CONFIG.BALL_COUNT }, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+
     for (let i = 0; i < CONFIG.BALL_COUNT; i++) {
       const t = i / CONFIG.BALL_COUNT;
       const r = safeR * Math.sqrt(t) * 0.85;
@@ -181,7 +188,7 @@ export function createRoundManager(
         restitution: CONFIG.RESTITUTION,
         friction: CONFIG.FRICTION,
         frictionAir: CONFIG.FRICTION_AIR,
-        label: COUNTRIES[i].code,
+        label: COUNTRIES[order[i]].code,
       });
       Matter.Body.setVelocity(body, {
         x: speed * Math.cos(dir),
@@ -189,7 +196,7 @@ export function createRoundManager(
       });
       Matter.World.add(engine.engine.world, body);
 
-      const country = COUNTRIES[i];
+      const country = COUNTRIES[order[i]];
       const sprite = createBallSprite(country);
       sprite.setPosition(body.position.x, body.position.y);
       layers.balls.addChild(sprite.container);
@@ -278,7 +285,9 @@ export function createRoundManager(
     await delay(CONFIG.LEADERBOARD_DISPLAY_MS);
     lbUI.container.visible = false;
 
+    // End-of-round CTA screen (like/share/subscribe), then gap before new round
     stateMgr.transition(GameState.IDLE);
+    await engagementOverlay.showCTAOnly();
     await delay(CONFIG.PRE_ROUND_DELAY_MS);
 
     startRound();

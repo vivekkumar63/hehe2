@@ -6,6 +6,7 @@ import { playCountdownBeep, playGo } from '../audio/sounds';
 export interface EngagementOverlay {
   container: Container;
   show(): Promise<void>;
+  showCTAOnly(): Promise<void>;
   update(ticker: Ticker): void;
   destroy(): void;
 }
@@ -15,6 +16,10 @@ const FADE_IN_MS     = 220;
 const FADE_OUT_START = 4400;
 const FADE_OUT_MS    = 600;
 const BTN_STARTS     = [420, 640, 860];
+
+// CTA-only mode (end of round): no countdown, longer hold
+const CTA_TOTAL_MS       = 6000;
+const CTA_FADE_OUT_START = 5400;
 
 // Countdown: "3" at 400ms, "2" at 1400ms, "1" at 2400ms, "GO!" at 3400ms
 const CD_TIMES  = [400, 1400, 2400, 3400];
@@ -158,6 +163,7 @@ export function createEngagementOverlay(): EngagementOverlay {
   container.addChild(footerText);
 
   let active = false;
+  let ctaOnly = false;
   let elapsed = 0;
   let resolveShow: (() => void) | null = null;
   let cdPhase = -1;
@@ -168,6 +174,7 @@ export function createEngagementOverlay(): EngagementOverlay {
     show() {
       if (resolveShow) { resolveShow(); resolveShow = null; }
       active    = true;
+      ctaOnly   = false;
       elapsed   = 0;
       cdPhase   = -1;
       container.visible = true;
@@ -175,6 +182,31 @@ export function createEngagementOverlay(): EngagementOverlay {
 
       for (const t of cdTexts) { t.visible = false; t.alpha = 1; t.scale.set(1); }
 
+      headerText.text  = '⭐  ENJOYING THE STREAM?  ⭐';
+      headerText.y     = 680;
+      headerText.alpha = 0;
+      subText.alpha    = 0;
+      footerText.alpha = 0;
+      sweepLine.y      = 0;
+      sweepLine.alpha  = 1;
+
+      for (const btn of buttonContainers) { btn.visible = false; btn.scale.set(0.01); }
+
+      return new Promise<void>(resolve => { resolveShow = resolve; });
+    },
+
+    showCTAOnly() {
+      if (resolveShow) { resolveShow(); resolveShow = null; }
+      active    = true;
+      ctaOnly   = true;
+      elapsed   = 0;
+      cdPhase   = -1;
+      container.visible = true;
+      container.alpha   = 0;
+
+      for (const t of cdTexts) { t.visible = false; }
+
+      headerText.text  = '⭐  LIKE, SHARE & SUBSCRIBE!  ⭐';
       headerText.y     = 680;
       headerText.alpha = 0;
       subText.alpha    = 0;
@@ -192,11 +224,13 @@ export function createEngagementOverlay(): EngagementOverlay {
       elapsed += ticker.deltaMS;
 
       // Overall fade
+      const totalMs    = ctaOnly ? CTA_TOTAL_MS       : TOTAL_MS;
+      const fadeOutStart = ctaOnly ? CTA_FADE_OUT_START : FADE_OUT_START;
       if (elapsed < FADE_IN_MS) {
         container.alpha = elapsed / FADE_IN_MS;
-      } else if (elapsed > FADE_OUT_START) {
-        container.alpha = Math.max(0, 1 - (elapsed - FADE_OUT_START) / FADE_OUT_MS);
-        if (elapsed >= TOTAL_MS) {
+      } else if (elapsed > fadeOutStart) {
+        container.alpha = Math.max(0, 1 - (elapsed - fadeOutStart) / FADE_OUT_MS);
+        if (elapsed >= totalMs) {
           active = false;
           container.visible = false;
           resolveShow?.();
@@ -215,34 +249,30 @@ export function createEngagementOverlay(): EngagementOverlay {
         sweepLine.alpha = 0;
       }
 
-      // Countdown phase transitions
-      let newPhase = -1;
-      for (let i = 0; i < CD_TIMES.length; i++) {
-        if (elapsed >= CD_TIMES[i]) newPhase = i;
-      }
-      if (newPhase !== cdPhase) {
-        // Hide previous
-        if (cdPhase >= 0) cdTexts[cdPhase].visible = false;
-        cdPhase = newPhase;
+      // Countdown phase transitions (skipped in CTA-only mode)
+      if (!ctaOnly) {
+        let newPhase = -1;
+        for (let i = 0; i < CD_TIMES.length; i++) {
+          if (elapsed >= CD_TIMES[i]) newPhase = i;
+        }
+        if (newPhase !== cdPhase) {
+          if (cdPhase >= 0) cdTexts[cdPhase].visible = false;
+          cdPhase = newPhase;
+          if (cdPhase >= 0) {
+            const ct = cdTexts[cdPhase];
+            ct.visible = true;
+            ct.alpha   = 1;
+            ct.scale.set(1.5);
+            if (cdPhase < 3) playCountdownBeep(3 - cdPhase);
+            else             playGo();
+          }
+        }
         if (cdPhase >= 0) {
           const ct = cdTexts[cdPhase];
-          ct.visible = true;
-          ct.alpha   = 1;
-          ct.scale.set(1.5);
-          // Fire audio: phase 0→beep(3), 1→beep(2), 2→beep(1), 3→GO
-          if (cdPhase < 3) playCountdownBeep(3 - cdPhase);
-          else             playGo();
+          const tSinceFlip = elapsed - CD_TIMES[cdPhase];
+          ct.scale.set(tSinceFlip < 300 ? 1.5 - 0.5 * (tSinceFlip / 300) : 1.0);
+          ct.alpha = elapsed > 3900 ? Math.max(0, 1 - (elapsed - 3900) / 500) : 1;
         }
-      }
-
-      // Animate active countdown text
-      if (cdPhase >= 0) {
-        const ct = cdTexts[cdPhase];
-        const tSinceFlip = elapsed - CD_TIMES[cdPhase];
-        // Punch scale: 1.5 → 1.0 over 300ms
-        ct.scale.set(tSinceFlip < 300 ? 1.5 - 0.5 * (tSinceFlip / 300) : 1.0);
-        // Fade out from 3900ms
-        ct.alpha = elapsed > 3900 ? Math.max(0, 1 - (elapsed - 3900) / 500) : 1;
       }
 
       // Header slides down (starts at 150ms)
