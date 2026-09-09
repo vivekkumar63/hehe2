@@ -11,14 +11,14 @@ export const CONFIG = {
   GAP_ROTATION_SPEED: 0.8,       // radians per second — full rotation every ~7.85 s
 
   // Physics
-  BALL_RADIUS: 28,
-  BALL_COUNT: 98,
+  BALL_RADIUS: 18,
+  BALL_COUNT: 200,
   RESTITUTION: 0.99,
   FRICTION: 0,
   FRICTION_AIR: 0,
   MIN_SPEED: 8,
   MAX_SPEED: 16,
-  WALL_SEGMENTS: 180,
+  WALL_SEGMENTS: 200,
   WALL_THICKNESS: 10,
 
   // Anti-stuck

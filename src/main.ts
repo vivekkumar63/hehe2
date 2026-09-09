@@ -8,6 +8,8 @@ import { createStageAnnouncer } from './ui/stages';
 import { createWinnerScreen } from './ui/winner';
 import { createLeaderboardUI } from './ui/leaderboard-ui';
 import { createEngagementOverlay } from './ui/engagement';
+import { createRecentWinnersWidget } from './ui/recent-winners';
+import { createCommentaryBar } from './ui/commentary';
 import { createStateManager } from './game/state';
 import { createLeaderboard } from './game/leaderboard';
 import { createRoundManager } from './game/round';
@@ -37,6 +39,8 @@ async function main() {
   const winnerScreen = createWinnerScreen();
   const lbUI = createLeaderboardUI();
   const engagementOverlay = createEngagementOverlay();
+  const recentWinners = createRecentWinnersWidget();
+  const commentary = createCommentaryBar();
   const stateMgr = createStateManager();
   const leaderboard = createLeaderboard();
 
@@ -47,16 +51,19 @@ async function main() {
   layers.ui.addChild(hud.container);
   layers.ui.addChild(elimOverlay.container);
   layers.ui.addChild(stageAnnouncer.container);
-  layers.ui.addChild(lbUI.container);
-  // winner + engagement go to overlay so they render above all game UI
+  layers.ui.addChild(recentWinners.container);
+  layers.ui.addChild(commentary.container);
+  // winner + engagement + leaderboard go to overlay so they render above all game UI
   layers.overlay.addChild(winnerScreen.container);
   layers.overlay.addChild(engagementOverlay.container);
+  layers.overlay.addChild(lbUI.container);
+  lbUI.container.visible = false;
 
   // Create round manager
   const roundMgr = createRoundManager(
     stateMgr, layers, particles, arenaRenderer,
     hud, elimOverlay, stageAnnouncer, winnerScreen, lbUI, leaderboard,
-    engagementOverlay,
+    engagementOverlay, recentWinners, commentary,
   );
 
   // Single ticker update loop
@@ -69,6 +76,7 @@ async function main() {
     stageAnnouncer.update(ticker);
     winnerScreen.update(ticker);
     engagementOverlay.update(ticker);
+    commentary.update(ticker);
     roundMgr.update(ticker);
   }
   app.ticker.add(tickerFn);

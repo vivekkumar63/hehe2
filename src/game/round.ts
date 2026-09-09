@@ -17,6 +17,8 @@ import { EliminationOverlay } from '../ui/elimination';
 import { StageAnnouncer } from '../ui/stages';
 import { WinnerScreen } from '../ui/winner';
 import { LeaderboardUI } from '../ui/leaderboard-ui';
+import { RecentWinnersWidget } from '../ui/recent-winners';
+import { CommentaryBar } from '../ui/commentary';
 import { EngagementOverlay } from '../ui/engagement';
 import { RenderLayers } from '../rendering/app';
 import {
@@ -52,6 +54,8 @@ export function createRoundManager(
   lbUI: LeaderboardUI,
   leaderboard: Leaderboard,
   engagementOverlay: EngagementOverlay,
+  recentWinners: RecentWinnersWidget,
+  commentary: CommentaryBar,
 ): RoundManager {
   let roundRunning = false;
   let roundNumber = 0;
@@ -168,9 +172,20 @@ export function createRoundManager(
       elimOverlay.show(ball.country.name, ball.country.emoji);
       hud.setRemaining(activeBalls.length, CONFIG.BALL_COUNT);
 
+      commentary.addMessage(`💥 ${ball.country.emoji} ${ball.country.name} eliminated! ${activeBalls.length} remain`);
+
       stageAnnouncer.checkAndShow(activeBalls.length);
       const stageThresholds = [10, 5, 3, 2];
-      if (stageThresholds.includes(activeBalls.length)) playFinalStage();
+      if (stageThresholds.includes(activeBalls.length)) {
+        playFinalStage();
+        const msgs: Record<number, string> = {
+          10: '🔥 Only 10 nations left!',
+          5:  '😱 FINAL 5! Who survives?',
+          3:  '🔥 FINAL 3 — INTENSITY MAX!',
+          2:  '⚔️ HEAD-TO-HEAD — LAST TWO STANDING!',
+        };
+        if (msgs[activeBalls.length]) commentary.addMessage(msgs[activeBalls.length]);
+      }
 
       ball.sprite.playExitAnimation().then(() => ball.sprite.destroy()).catch(() => { /* ignore */ });
 
@@ -191,13 +206,18 @@ export function createRoundManager(
     leaderboard.recordWin(winner.country.code);
     playVictoryFanfare();
     particles.spawnWinnerConfetti();
+    commentary.addMessage(`🏆 ${winner.country.emoji} ${winner.country.name} WINS THE ROUND! 🎉`);
+    recentWinners.refresh(leaderboard);
+
     await winnerScreen.show(winner.country, roundNumber);
     await delay(CONFIG.WINNER_DISPLAY_MS);
 
     stateMgr.transition(GameState.LEADERBOARD);
     winnerScreen.hide();
+    lbUI.container.visible = true;
     lbUI.refresh(leaderboard);
     await delay(CONFIG.LEADERBOARD_DISPLAY_MS);
+    lbUI.container.visible = false;
 
     stateMgr.transition(GameState.IDLE);
     await delay(CONFIG.PRE_ROUND_DELAY_MS);
@@ -225,6 +245,8 @@ export function createRoundManager(
       hud.setRemaining(CONFIG.BALL_COUNT, CONFIG.BALL_COUNT);
       stageAnnouncer.reset();
       particles.clear();
+
+      commentary.addMessage(`🌍 Round ${roundNumber} starting — ${CONFIG.BALL_COUNT} nations enter!`);
 
       await engagementOverlay.show();
       await runCountdown();
