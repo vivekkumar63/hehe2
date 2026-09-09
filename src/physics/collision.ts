@@ -23,8 +23,7 @@ export function isExitingThroughGap(
   const dist = Math.sqrt(dx * dx + dy * dy);
   if (dist <= arenaRadius) return false;
 
-  // Use screen-clockwise convention: negate dy so angles increase clockwise with y-down
-  const ballAngle = normalizeAngle(Math.atan2(-dy, dx));
+  const ballAngle = normalizeAngle(Math.atan2(dy, dx));
   const gapHalf = (gapDegrees * Math.PI) / 180 / 2;
   return Math.abs(angleDiff(ballAngle, gapCenterAngle)) <= gapHalf;
 }

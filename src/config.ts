@@ -7,7 +7,7 @@ export const CONFIG = {
   ARENA_CENTER_Y: 850,
   ARENA_RADIUS: 460,
   GAP_DEGREES: 36,
-  GAP_ANGLE: (3 * Math.PI) / 2, // 270° = bottom of circle
+  GAP_ANGLE: Math.PI / 2, // 90° = bottom in screen space (y increases downward)
 
   // Physics
   BALL_RADIUS: 28,
