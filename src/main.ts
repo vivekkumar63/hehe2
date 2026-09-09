@@ -51,7 +51,7 @@ async function main() {
   // winnerScreen goes to overlay so it renders above all UI during end-of-round
   layers.overlay.addChild(winnerScreen.container);
 
-  // Preload all flags — fallback to lazy load per ball if this fails
+  // Pre-warm PixiJS texture cache with local flag assets
   const flagUrls = COUNTRIES.map(c => getFlagUrl(c.code));
   try {
     await Assets.load(flagUrls);

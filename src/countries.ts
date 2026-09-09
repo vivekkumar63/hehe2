@@ -112,5 +112,5 @@ export const COUNTRIES: Country[] = [
 ];
 
 export function getFlagUrl(code: Country['code']): string {
-  return `https://flagcdn.com/w80/${code}.png`;
+  return `/flags/${code}.png`;
 }

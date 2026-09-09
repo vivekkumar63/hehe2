@@ -1,0 +1,63 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<script src="/mwg-internal/de5fs23hu73ds/files/javascript/sw.js" type="text/javascript" ></script>
+<style>
+a:link
+{
+    font-family:Arial,Helvetica,sans-serif;
+    font-size:10pt;
+    color:Red;
+    }
+a:visited
+{
+    font-family:Arial,Helvetica,sans-serif;
+    font-size:10pt;
+    color:Red;
+    }
+td
+{
+    font-family:Arial,Helvetica,sans-serif;
+    padding-left:20px;
+    padding-right:20px;
+    }
+</style>
+    <title>Restricted Site</title>
+</head>
+
+<!-- FileName: handshakefailed.html
+     Language: [en]
+-->
+<!--Title-->
+<table class='titleTable' background='/mwg-internal/de5fs23hu73ds/files/default/img/bg_navbar.jpg'>
+  <tr>
+    <td class='titleData'>
+      Handshake failed
+    </td>
+  </tr>
+</table>
+<!--/Title-->
+
+<!--Content-->
+<table class="contentTable">
+  <tr>
+    <td class="contentData">
+      The SSL handshake could not be performed.
+    </td>
+  </tr>
+</table>
+<!--/Content-->
+
+<!--Info-->
+<table class="infoTable">
+  <tr>
+    <td class="infoData">
+      <b>Host: </b>flagcdn.com<br />
+      <b>Reason: </b>Can&apos;t initialize server context:handshakefailed:server state 1:state 9:Application response 500 handshakefailed
+    </td>
+  </tr>
+</table>
+<!--/Info-->
+
+
+</html>

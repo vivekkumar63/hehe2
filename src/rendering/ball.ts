@@ -10,12 +10,7 @@ async function loadFlagTexture(code: string): Promise<Texture> {
   if (cached) return cached;
   const url = getFlagUrl(code);
   try {
-    const tex = await Promise.race<Texture>([
-      Assets.load<Texture>(url),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('timeout')), 2000),
-      ),
-    ]);
+    const tex = await Assets.load<Texture>(url);
     textureCache.set(code, tex);
     return tex;
   } catch {
