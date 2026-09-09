@@ -24,7 +24,7 @@ export async function createApp(mountEl: HTMLElement): Promise<GameApp> {
     height: CONFIG.CANVAS_HEIGHT,
     background: 0x020815,
     antialias: true,
-    resolution: 1,
+    resolution: window.devicePixelRatio || 1,
     autoDensity: true,
   });
 
