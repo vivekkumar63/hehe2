@@ -35,7 +35,7 @@ export function createBackground(): Background {
       .fill({ color: 0x020c1e, alpha });
   }
 
-  // Grid lines (horizontal)
+  // Grid lines
   const gridSpacing = 80;
   g.setStrokeStyle({ width: 1, color: 0x1a3a6e, alpha: 0.06 });
   for (let y = 0; y < H; y += gridSpacing) {
@@ -47,6 +47,7 @@ export function createBackground(): Background {
   g.stroke();
 
   // Stadium corner lights (4 radial blobs)
+  const lightRadius = 380;
   const lights = [
     { x: -80, y: -80 },
     { x: W + 80, y: -80 },
@@ -54,9 +55,8 @@ export function createBackground(): Background {
     { x: W + 80, y: H + 80 },
   ];
   lights.forEach(({ x, y }) => {
-    const radius = 380;
-    for (let r = radius; r > 0; r -= 30) {
-      const a = (1 - r / radius) * 0.04;
+    for (let r = lightRadius; r > 0; r -= 30) {
+      const a = (1 - r / lightRadius) * 0.04;
       g.circle(x, y, r).fill({ color: 0x0044aa, alpha: a });
     }
   });
@@ -88,6 +88,7 @@ export function createBackground(): Background {
 
     pGraphics.clear();
 
+    const tScaled = t * 0.8;
     for (const p of particles) {
       p.x += p.vx;
       p.y += p.vy;
@@ -96,7 +97,7 @@ export function createBackground(): Background {
       if (p.y < 0) p.y += H;
       if (p.y > H) p.y -= H;
 
-      p.alpha = p.baseAlpha * (0.5 + 0.5 * Math.sin(t * 0.8 + p.phase));
+      p.alpha = p.baseAlpha * (0.5 + 0.5 * Math.sin(tScaled + p.phase));
       pGraphics.circle(p.x, p.y, p.size).fill({ color: 0x4488cc, alpha: p.alpha });
     }
   }
