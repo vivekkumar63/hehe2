@@ -56,7 +56,7 @@ export function playElimination(): void {
   osc.frequency.linearRampToValueAtTime(150, ctx.currentTime + 0.4);
   osc.connect(gain);
   gain.connect(ctx.destination);
-  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.gain.setValueAtTime(0.14, ctx.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
   osc.start(ctx.currentTime);
   osc.stop(ctx.currentTime + 0.55);

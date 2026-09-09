@@ -1,11 +1,13 @@
 // src/ui/commentary.ts
 import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
 import { CONFIG } from '../config';
-import { speak } from '../audio/tts';
+import { speak, speakPriority, cancelTTS } from '../audio/tts';
 
 export interface CommentaryBar {
   container: Container;
   addMessage(text: string): void;
+  addPriorityMessage(text: string): void;
+  reset(): void;
   update(ticker: Ticker): void;
   destroy(): void;
 }
@@ -38,8 +40,6 @@ const IDLE: string[] = [
   'TWO HUNDRED FLAGS — ONE DESTINY!',
   'THERE IS NO ESCAPE FROM THE CHAOS!',
   'THE SPINNING GAP CLAIMS EVERYTHING!',
-  'THIS IS WORLD FLAG SURVIVAL — THE MOST INTENSE GAME ON THE INTERNET!',
-  'THE PHYSICS ENGINE IS ABSOLUTELY RELENTLESS!',
   'NO SKILLS, NO STRATEGY — JUST SURVIVAL!',
   'WHO WILL BE CROWNED CHAMPION TODAY?',
 ];
@@ -52,6 +52,14 @@ const CTA: string[] = [
   'WE WOULD LOVE YOUR SUPPORT — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
   'A QUICK REMINDER TO LIKE, SHARE, AND SUBSCRIBE — IT REALLY HELPS US OUT!',
   'IF YOU ARE LOVING THE CHAOS, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
+  'SMASH THAT LIKE BUTTON AND SUBSCRIBE — YOU WILL NOT REGRET IT!',
+  'HIT LIKE, DROP A COMMENT, AND SUBSCRIBE — LET US KNOW WHO YOU ARE ROOTING FOR!',
+  'THIS IS FREE ENTERTAINMENT — ALL WE ASK IS A LIKE AND A SUBSCRIBE!',
+  'TURN ON NOTIFICATIONS SO YOU NEVER MISS A ROUND — AND HIT THAT SUBSCRIBE BUTTON!',
+  'SHARE THIS WITH A FRIEND WHO LOVES CHAOS — AND DON\'T FORGET TO SUBSCRIBE!',
+  'YOUR LIKES AND SHARES KEEP THIS CHANNEL ALIVE — THANK YOU SO MUCH!',
+  'DROP A COMMENT WITH YOUR FAVOURITE COUNTRY AND PLEASE SUBSCRIBE FOR MORE!',
+  'LIKE THE VIDEO, SHARE IT WITH EVERYONE, AND SUBSCRIBE RIGHT NOW!',
 ];
 
 const BTNS = [
@@ -216,10 +224,11 @@ export function createCommentaryBar(): CommentaryBar {
 
   function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  function showText(text: string) {
+  function showText(text: string, priority = false) {
     commentText.text  = text;
     commentText.alpha = 1;
-    speak(text);
+    if (priority) speakPriority(text);
+    else speak(text);
   }
 
   function startIdle() {
@@ -233,7 +242,26 @@ export function createCommentaryBar(): CommentaryBar {
   return {
     container,
 
-    // Called for game events (eliminations, stages, winner, round start).
+    // Drops any in-progress speech and clears commentary state at round start.
+    reset() {
+      cancelTTS();
+      mode    = 'idle';
+      timer   = 0;
+      ctaTimer = 0;
+      idleIdx = 0;
+      commentText.text  = '';
+      commentText.alpha = 1;
+    },
+
+    // Highest priority — always shows immediately, interrupts any current event.
+    // Used for winner announcements and CTAs.
+    addPriorityMessage(text: string) {
+      mode  = 'event';
+      timer = 0;
+      showText(text, true);
+    },
+
+    // Called for game events (eliminations, stages, round start).
     // Shows immediately; drops the message if an event is already on screen.
     addMessage(text: string) {
       if (mode === 'event') return; // busy — drop to stay in sync
@@ -258,10 +286,9 @@ export function createCommentaryBar(): CommentaryBar {
       // Idle mode: cycle text + handle CTA timer
       if (ctaTimer >= CTA_INTERVAL_MS) {
         ctaTimer = 0;
-        // Treat CTA like an event so it shows immediately and holds for EVENT_MS
         mode  = 'event';
         timer = 0;
-        showText(rand(CTA));
+        showText(rand(CTA), true); // priority TTS — jumps queue
         return;
       }
 

@@ -1,42 +1,21 @@
-// src/audio/tts.ts — Web Speech API commentary voice
-let bestVoice: SpeechSynthesisVoice | null = null;
-let isSpeaking = false;
+// src/audio/tts.ts — TTS via tts-server.js (Windows SAPI / PowerShell).
+// The game must be served from http://localhost:9876/ for these fetches to work.
+// In dev mode (Vite), fetch calls fail silently — TTS is OBS/production only.
 
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
-  const voices = window.speechSynthesis.getVoices();
-  bestVoice =
-    voices.find(v => /en-US/i.test(v.lang) && /google/i.test(v.name))  ??
-    voices.find(v => /en-GB/i.test(v.lang) && /google/i.test(v.name))  ??
-    voices.find(v => /en/i.test(v.lang) && v.localService)              ??
-    voices.find(v => /en/i.test(v.lang))                                ??
-    null;
-}
-
-if ('speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = pickVoice;
-  pickVoice();
-}
-
-export function unlockTTS(): void { /* no-op — kept so callers don't break */ }
-
-function speakNow(text: string): void {
-  const utt     = new SpeechSynthesisUtterance(text);
-  utt.rate      = 1.12;
-  utt.pitch     = 1.08;
-  utt.volume    = 1.0;
-  if (bestVoice) utt.voice = bestVoice;
-
-  utt.onend = utt.onerror = () => { isSpeaking = false; };
-
-  isSpeaking = true;
-  window.speechSynthesis.speak(utt);
-}
+export function unlockTTS(): void { /* no-op */ }
 
 export function speak(text: string): void {
-  if (!('speechSynthesis' in window)) return;
   const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
   if (!clean) return;
+  fetch('/speak?t=' + encodeURIComponent(clean)).catch(() => {});
+}
 
-  if (!isSpeaking) speakNow(clean);
+export function speakPriority(text: string): void {
+  const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
+  if (!clean) return;
+  fetch('/speak?t=' + encodeURIComponent(clean) + '&p=1').catch(() => {});
+}
+
+export function cancelTTS(): void {
+  fetch('/clear').catch(() => {});
 }

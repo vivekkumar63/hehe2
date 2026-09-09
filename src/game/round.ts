@@ -22,10 +22,8 @@ import { CommentaryBar } from '../ui/commentary';
 import { EngagementOverlay } from '../ui/engagement';
 import { RenderLayers } from '../rendering/app';
 import {
-  playCountdownBeep,
   playElimination,
   playFinalStage,
-  playGo,
   playVictoryFanfare,
   resumeAudioContext,
 } from '../audio/sounds';
@@ -162,17 +160,6 @@ export function createRoundManager(
     particles.clear();
   }
 
-  async function runCountdown() {
-    stateMgr.transition(GameState.COUNTDOWN);
-    for (let i = 3; i >= 1; i--) {
-      playCountdownBeep(i);
-      hud.setRound(roundNumber);
-      await delay(1000);
-    }
-    playGo();
-    await delay(500);
-  }
-
   function spawnBalls() {
     const rng = seedrandom(roundNumber.toString());
     globalRng = rng;
@@ -278,7 +265,7 @@ export function createRoundManager(
     leaderboard.recordWin(winner.country.code);
     playVictoryFanfare();
     particles.spawnWinnerConfetti();
-    commentary.addMessage(rand(WINNER_LINES).replace('{c}', winner.country.name));
+    commentary.addPriorityMessage(rand(WINNER_LINES).replace('{c}', winner.country.name));
     recentWinners.refresh(leaderboard);
 
     await winnerScreen.show(winner.country, roundNumber);
@@ -318,10 +305,11 @@ export function createRoundManager(
       stageAnnouncer.reset();
       particles.clear();
 
+      commentary.reset();
       commentary.addMessage(rand(START_LINES));
 
-      await engagementOverlay.show();
-      await runCountdown();
+      stateMgr.transition(GameState.COUNTDOWN);
+      await engagementOverlay.show(); // includes 3-2-1-GO! with audio
       spawnBalls();
 
       stateMgr.transition(GameState.BATTLE);
