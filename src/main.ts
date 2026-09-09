@@ -83,7 +83,11 @@ async function main() {
   }
   app.ticker.add(tickerFn);
 
-  document.addEventListener('click', () => { resumeAudioContext(); unlockTTS(); }, { once: true });
+  // Try immediately — works in OBS browser source / permissive contexts.
+  // In strict browsers these are silently ignored until the first user gesture.
+  resumeAudioContext();
+  unlockTTS();
+  document.addEventListener('click', resumeAudioContext, { once: true });
   window.addEventListener('beforeunload', () => {
     app.ticker.remove(tickerFn);
     roundMgr.destroy();

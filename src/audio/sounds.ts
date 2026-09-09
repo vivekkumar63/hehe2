@@ -2,7 +2,12 @@
 let audioCtx: AudioContext | null = null;
 
 function getCtx(): AudioContext {
-  if (!audioCtx) audioCtx = new AudioContext();
+  if (!audioCtx) {
+    audioCtx = new AudioContext();
+    // Try to resume immediately — works in OBS browser source and permissive contexts.
+    // Strict browsers silently ignore this until the first user gesture.
+    audioCtx.resume().catch(() => { /* will succeed after first interaction */ });
+  }
   return audioCtx;
 }
 

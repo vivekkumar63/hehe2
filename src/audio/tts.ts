@@ -1,5 +1,4 @@
 // src/audio/tts.ts — Web Speech API commentary voice
-let unlocked   = false;
 let bestVoice: SpeechSynthesisVoice | null = null;
 
 function pickVoice() {
@@ -18,12 +17,10 @@ if ('speechSynthesis' in window) {
   pickVoice();
 }
 
-export function unlockTTS(): void {
-  unlocked = true;
-}
+export function unlockTTS(): void { /* no-op — kept so callers don't break */ }
 
 export function speak(text: string): void {
-  if (!unlocked || !('speechSynthesis' in window)) return;
+  if (!('speechSynthesis' in window)) return;
 
   // Strip non-ASCII (emoji, symbols) — TTS engines mispronounce them
   const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
