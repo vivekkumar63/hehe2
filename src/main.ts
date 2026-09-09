@@ -14,6 +14,7 @@ import { createStateManager } from './game/state';
 import { createLeaderboard } from './game/leaderboard';
 import { createRoundManager } from './game/round';
 import { resumeAudioContext } from './audio/sounds';
+import { unlockTTS } from './audio/tts';
 
 declare global {
   interface Window {
@@ -82,7 +83,7 @@ async function main() {
   }
   app.ticker.add(tickerFn);
 
-  document.addEventListener('click', resumeAudioContext, { once: true });
+  document.addEventListener('click', () => { resumeAudioContext(); unlockTTS(); }, { once: true });
   window.addEventListener('beforeunload', () => {
     app.ticker.remove(tickerFn);
     roundMgr.destroy();

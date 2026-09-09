@@ -1,6 +1,7 @@
 // src/ui/commentary.ts
 import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
 import { CONFIG } from '../config';
+import { speak } from '../audio/tts';
 
 export interface CommentaryBar {
   container: Container;
@@ -202,6 +203,7 @@ export function createCommentaryBar(): CommentaryBar {
     commentText.alpha = 1;
     cycleTimer = 0;
     fading     = false;
+    speak(text);
   }
 
   showNext();
