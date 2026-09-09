@@ -1,5 +1,7 @@
 // src/audio/tts.ts — Web Speech API commentary voice
 let bestVoice: SpeechSynthesisVoice | null = null;
+let isSpeaking  = false;
+let pendingText: string | null = null;
 
 function pickVoice() {
   if (!('speechSynthesis' in window)) return;
@@ -19,22 +21,35 @@ if ('speechSynthesis' in window) {
 
 export function unlockTTS(): void { /* no-op — kept so callers don't break */ }
 
+function speakNow(text: string): void {
+  const utt     = new SpeechSynthesisUtterance(text);
+  utt.rate      = 1.12;
+  utt.pitch     = 1.08;
+  utt.volume    = 1.0;
+  if (bestVoice) utt.voice = bestVoice;
+
+  utt.onend = utt.onerror = () => {
+    isSpeaking = false;
+    if (pendingText !== null) {
+      const next  = pendingText;
+      pendingText = null;
+      speakNow(next);
+    }
+  };
+
+  isSpeaking = true;
+  window.speechSynthesis.speak(utt);
+}
+
 export function speak(text: string): void {
   if (!('speechSynthesis' in window)) return;
-
-  // Strip non-ASCII (emoji, symbols) — TTS engines mispronounce them
   const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
   if (!clean) return;
 
-  window.speechSynthesis.cancel();
-
-  // Small delay avoids Chrome bug where cancel+speak in same tick drops the utterance
-  setTimeout(() => {
-    const utt = new SpeechSynthesisUtterance(clean);
-    utt.rate   = 1.12;   // slightly faster — sports commentary energy
-    utt.pitch  = 1.08;
-    utt.volume = 1.0;
-    if (bestVoice) utt.voice = bestVoice;
-    window.speechSynthesis.speak(utt);
-  }, 60);
+  if (isSpeaking) {
+    // Store as pending — newest message always wins, old ones are dropped
+    pendingText = clean;
+  } else {
+    speakNow(clean);
+  }
 }
