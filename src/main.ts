@@ -16,6 +16,8 @@ import { COUNTRIES, getFlagUrl } from './countries';
 
 declare global {
   interface Window {
+    // Consumed by ball.ts playExitAnimation() to drive exit tweens.
+    // Replaced by requestAnimationFrame in Task 21.
     __pixiTicker: import('pixi.js').Ticker;
   }
 }
@@ -46,14 +48,15 @@ async function main() {
   layers.ui.addChild(elimOverlay.container);
   layers.ui.addChild(stageAnnouncer.container);
   layers.ui.addChild(lbUI.container);
+  // winnerScreen goes to overlay so it renders above all UI during end-of-round
   layers.overlay.addChild(winnerScreen.container);
 
-  // Preload all flags
+  // Preload all flags — fallback to lazy load per ball if this fails
   const flagUrls = COUNTRIES.map(c => getFlagUrl(c.code));
   try {
     await Assets.load(flagUrls);
   } catch {
-    // fallback: flags load lazily
+    // flags load lazily inside createBallSprite
   }
 
   // Create round manager
@@ -63,7 +66,7 @@ async function main() {
   );
 
   // Single ticker update loop
-  app.ticker.add((ticker) => {
+  function tickerFn(ticker: import('pixi.js').Ticker) {
     bg.update(ticker);
     arenaRenderer.update(ticker);
     particles.update(ticker);
@@ -72,12 +75,27 @@ async function main() {
     stageAnnouncer.update(ticker);
     winnerScreen.update(ticker);
     roundMgr.update(ticker);
-  });
+  }
+  app.ticker.add(tickerFn);
 
   document.addEventListener('click', resumeAudioContext, { once: true });
-  window.addEventListener('beforeunload', () => { roundMgr.destroy(); });
+  window.addEventListener('beforeunload', () => {
+    app.ticker.remove(tickerFn);
+    roundMgr.destroy();
+  });
 
-  roundMgr.startRound().catch(console.error);
+  await roundMgr.startRound();
 }
 
-main().catch(console.error);
+async function boot() {
+  try {
+    await main();
+  } catch (err) {
+    console.error('[boot] Fatal error, restarting in 5s:', err);
+    const el = document.getElementById('game-container');
+    if (el) el.textContent = 'Restarting...';
+    setTimeout(() => window.location.reload(), 5000);
+  }
+}
+
+boot();
