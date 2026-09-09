@@ -76,6 +76,7 @@ async function main() {
     stageAnnouncer.update(ticker);
     winnerScreen.update(ticker);
     engagementOverlay.update(ticker);
+    recentWinners.update(ticker);
     commentary.update(ticker);
     roundMgr.update(ticker);
   }
