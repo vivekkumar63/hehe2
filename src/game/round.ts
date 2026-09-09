@@ -5,7 +5,7 @@ import { Ticker } from 'pixi.js';
 import { CONFIG } from '../config';
 import { COUNTRIES, Country } from '../countries';
 import { createPhysicsEngine, PhysicsEngine } from '../physics/engine';
-import { buildArena, removeArena, ArenaWall } from '../physics/arena';
+import { buildArena, removeArena, rotateArena, ArenaWall } from '../physics/arena';
 import { checkBallExits } from '../physics/collision';
 import { BallSprite, createBallSprite } from '../rendering/ball';
 import { ParticleSystem } from '../rendering/particles';
@@ -58,6 +58,7 @@ export function createRoundManager(
   let activeBalls: ActiveBall[] = [];
   let antiStuckTimer = 0;
   let globalRng: () => number = Math.random;
+  let currentGapAngle = CONFIG.GAP_ANGLE;
 
   const CX = CONFIG.ARENA_CENTER_X;
   const CY = CONFIG.ARENA_CENTER_Y;
@@ -73,6 +74,7 @@ export function createRoundManager(
     activeBalls.forEach(b => b.sprite.destroy());
     activeBalls = [];
     antiStuckTimer = 0;
+    currentGapAngle = CONFIG.GAP_ANGLE;
     layers.balls.removeChildren();
     particles.clear();
   }
@@ -145,7 +147,7 @@ export function createRoundManager(
     const bodiesToExit = checkBallExits(
       activeBalls.map(b => b.body),
       CX, CY, R,
-      CONFIG.GAP_ANGLE,
+      currentGapAngle,
       CONFIG.GAP_DEGREES,
     );
 
@@ -157,8 +159,8 @@ export function createRoundManager(
       activeBalls.splice(idx, 1);
       Matter.World.remove(physicsEngine.engine.world, body);
 
-      const gapX = CX + (R + 40) * Math.cos(CONFIG.GAP_ANGLE);
-      const gapY = CY + (R + 40) * Math.sin(CONFIG.GAP_ANGLE);
+      const gapX = CX + (R + 40) * Math.cos(currentGapAngle);
+      const gapY = CY + (R + 40) * Math.sin(currentGapAngle);
       particles.spawnElimination(gapX, gapY);
       playElimination();
       elimOverlay.show(ball.country.name, ball.country.emoji);
@@ -216,6 +218,7 @@ export function createRoundManager(
       physicsEngine = createPhysicsEngine();
       arenaWall = buildArena(physicsEngine.engine.world, CX, CY, R);
 
+      arenaRenderer.setGapAngle(CONFIG.GAP_ANGLE);
       hud.setRound(roundNumber);
       hud.setRemaining(CONFIG.BALL_COUNT, CONFIG.BALL_COUNT);
       stageAnnouncer.reset();
@@ -232,6 +235,12 @@ export function createRoundManager(
 
   function update(ticker: Ticker) {
     if (stateMgr.current !== GameState.BATTLE || !physicsEngine) return;
+
+    // Rotate arena wall and sync visual
+    const deltaAngle = CONFIG.GAP_ROTATION_SPEED * ticker.deltaMS / 1000;
+    rotateArena(arenaWall!, CX, CY, deltaAngle);
+    currentGapAngle += deltaAngle;
+    arenaRenderer.setGapAngle(currentGapAngle);
 
     physicsEngine.step(ticker.deltaMS);
 

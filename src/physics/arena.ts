@@ -60,3 +60,24 @@ export function buildArena(
 export function removeArena(world: Matter.World, arena: ArenaWall): void {
   Matter.World.remove(world, arena.bodies);
 }
+
+export function rotateArena(
+  arena: ArenaWall,
+  cx: number,
+  cy: number,
+  deltaAngle: number,
+): void {
+  const cos = Math.cos(deltaAngle);
+  const sin = Math.sin(deltaAngle);
+  for (const body of arena.bodies) {
+    const dx = body.position.x - cx;
+    const dy = body.position.y - cy;
+    Matter.Body.setPosition(body, {
+      x: cx + dx * cos - dy * sin,
+      y: cy + dx * sin + dy * cos,
+    });
+    Matter.Body.setAngle(body, body.angle + deltaAngle);
+  }
+  arena.gapStartAngle = normalizeAngle(arena.gapStartAngle + deltaAngle);
+  arena.gapEndAngle   = normalizeAngle(arena.gapEndAngle   + deltaAngle);
+}
