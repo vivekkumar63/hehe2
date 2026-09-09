@@ -21,6 +21,7 @@ import { RecentWinnersWidget } from '../ui/recent-winners';
 import { CommentaryBar } from '../ui/commentary';
 import { EngagementOverlay } from '../ui/engagement';
 import { RenderLayers } from '../rendering/app';
+import { CTA } from '../ui/commentary';
 import {
   playCountdownBeep,
   playElimination,
@@ -29,6 +30,83 @@ import {
   playVictoryFanfare,
   resumeAudioContext,
 } from '../audio/sounds';
+
+function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
+
+const ELIM_LINES = [
+  'OH NO! {c} IS OUT!',
+  '{c} HAS BEEN ELIMINATED! THE CROWD IS STUNNED!',
+  'GOODBYE {c}! YOU PUT UP A GREAT FIGHT!',
+  '{c} CRASHES OUT OF THE ARENA!',
+  'DOWN GOES {c}!',
+  '{c} IS DONE! NO COMEBACK FROM THAT!',
+  'AND JUST LIKE THAT, {c} IS GONE!',
+  '{c} BOWS OUT OF WORLD FLAG SURVIVAL!',
+  'THE JOURNEY ENDS FOR {c}!',
+  "COULDN'T SURVIVE THE CHAOS — {c} IS OUT!",
+  'SAY GOODBYE TO {c}!',
+  '{c} HAS FALLEN!',
+  'WHAT A CRUEL TWIST OF FATE FOR {c}!',
+  '{c} — YOUR RACE IS OVER!',
+  'BRUTAL! {c} IS KNOCKED OUT!',
+  'THE CHAOS CLAIMS ANOTHER VICTIM — {c}!',
+  'HEARTBREAK FOR {c}!',
+  "THAT'S ALL FOR {c}!",
+  '{c} IS HISTORY!',
+  'LIGHTS OUT FOR {c}!',
+  '{c} EXITS IN DRAMATIC FASHION!',
+  'THE DREAM IS OVER FOR {c}!',
+  '{c} GIVES IT EVERYTHING — BUT IT IS NOT ENOUGH!',
+  'NO NO NO! {c} IS OUT!',
+  'WHAT A WAY TO GO — {c} IS ELIMINATED!',
+];
+
+const STAGE_LINES: Record<number, string[]> = {
+  10: [
+    'FINAL TEN! THE TENSION IS UNBEARABLE!',
+    'ONLY TEN NATIONS LEFT — THE PRESSURE IS ON!',
+    'TEN SURVIVORS REMAIN! THE CROWD IS ON ITS FEET!',
+    'WE ARE DOWN TO TEN! ANYTHING CAN HAPPEN!',
+  ],
+  5: [
+    'FINAL FIVE! WHO WILL MAKE IT?',
+    "ONLY FIVE REMAIN — IT'S GETTING TENSE!",
+    'THE FINAL FIVE ARE FIGHTING FOR SURVIVAL!',
+    'FIVE LEFT — EVERY SECOND COUNTS NOW!',
+  ],
+  3: [
+    'WE ARE DOWN TO THE FINAL THREE!',
+    'THREE NATIONS LEFT — THE END IS NEAR!',
+    'FINAL THREE! ANYTHING CAN HAPPEN!',
+    'ONLY THREE STANDING — THIS IS INCREDIBLE!',
+  ],
+  2: [
+    'THIS IS IT! ONLY TWO COUNTRIES REMAIN!',
+    'HEAD TO HEAD — THE FINAL SHOWDOWN!',
+    'TWO LEFT! WHO TAKES THE CROWN?',
+    'ONE ON ONE — THE ULTIMATE BATTLE!',
+  ],
+};
+
+const WINNER_LINES = [
+  '{c} WINS WORLD FLAG SURVIVAL!',
+  '{c} IS THE LAST ONE STANDING!',
+  'INCREDIBLE! {c} TAKES IT ALL!',
+  '{c} WINS! WHAT A RACE!',
+  'THE CHAMPION IS {c}!',
+  '{c} SURVIVES THE CHAOS AND CLAIMS VICTORY!',
+  'UNBELIEVABLE! {c} IS YOUR WORLD FLAG SURVIVAL CHAMPION!',
+];
+
+const START_LINES = [
+  'AND WE ARE OFF!',
+  'THE CHAOS HAS BEGUN!',
+  'TWO HUNDRED NATIONS ENTER — ONLY ONE WILL SURVIVE!',
+  'LET THE MADNESS BEGIN!',
+  "IT'S ANYONE'S RACE!",
+  'THE STARTING GUN HAS FIRED — HOLD ON TIGHT!',
+  'HERE WE GO — WORLD FLAG SURVIVAL IS LIVE!',
+];
 
 export interface RoundManager {
   startRound(): Promise<void>;
@@ -172,19 +250,14 @@ export function createRoundManager(
       elimOverlay.show(ball.country.name, ball.country.emoji);
       hud.setRemaining(activeBalls.length, CONFIG.BALL_COUNT);
 
-      commentary.addMessage(`💥 ${ball.country.emoji} ${ball.country.name} eliminated! ${activeBalls.length} remain`);
+      commentary.addMessage(rand(ELIM_LINES).replace('{c}', ball.country.name));
 
       stageAnnouncer.checkAndShow(activeBalls.length);
       const stageThresholds = [10, 5, 3, 2];
       if (stageThresholds.includes(activeBalls.length)) {
         playFinalStage();
-        const msgs: Record<number, string> = {
-          10: '🔥 Only 10 nations left!',
-          5:  '😱 FINAL 5! Who survives?',
-          3:  '🔥 FINAL 3 — INTENSITY MAX!',
-          2:  '⚔️ HEAD-TO-HEAD — LAST TWO STANDING!',
-        };
-        if (msgs[activeBalls.length]) commentary.addMessage(msgs[activeBalls.length]);
+        const lines = STAGE_LINES[activeBalls.length];
+        if (lines) commentary.addMessage(rand(lines));
       }
 
       ball.sprite.playExitAnimation().then(() => ball.sprite.destroy()).catch(() => { /* ignore */ });
@@ -206,7 +279,7 @@ export function createRoundManager(
     leaderboard.recordWin(winner.country.code);
     playVictoryFanfare();
     particles.spawnWinnerConfetti();
-    commentary.addMessage(`🏆 ${winner.country.emoji} ${winner.country.name} WINS THE ROUND! 🎉`);
+    commentary.addMessage(rand(WINNER_LINES).replace('{c}', winner.country.name));
     recentWinners.refresh(leaderboard);
 
     await winnerScreen.show(winner.country, roundNumber);
@@ -246,7 +319,8 @@ export function createRoundManager(
       stageAnnouncer.reset();
       particles.clear();
 
-      commentary.addMessage(`🌍 Round ${roundNumber} starting — ${CONFIG.BALL_COUNT} nations enter!`);
+      commentary.addMessage(rand(START_LINES));
+      commentary.addMessage(rand(CTA));   // CTA at every round start
 
       await engagementOverlay.show();
       await runCountdown();

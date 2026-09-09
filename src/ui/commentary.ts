@@ -22,25 +22,36 @@ const BTN_H     = 250;
 const BTN_GAP   = 20;
 const BTN_START = (W - (BTN_W * 3 + BTN_GAP * 2)) / 2;
 
-const CYCLE_MS = 3800;
-const FADE_MS  = 380;
+const CYCLE_MS        = 4200;
+const FADE_MS         = 380;
+const CTA_INTERVAL_MS = 60_000;
 
 const IDLE: string[] = [
-  '🌍 Who will be today\'s champion?',
-  '🌀 The arena never stops spinning!',
-  '🔥 Physics is ruthless tonight!',
-  '👑 Only the strongest survive!',
-  '⚡ Watch that gap — one slip and you\'re OUT!',
-  '💀 No mercy in the arena!',
-  '🎯 Every bounce could be your last!',
-  '🌪️ Chaos reigns supreme!',
-  '💪 Survival of the fittest!',
-  '🏟️ The crowd is on the edge of their seats!',
-  '🎲 Physics doesn\'t care about your feelings!',
-  '🔴 Stay away from the spinning gap!',
-  '🌟 Which flag flies highest today?',
-  '⚔️ Nations clash in the arena!',
-  '🎙️ Heart-pounding action live!',
+  'WHO WILL SURVIVE THE CHAOS TONIGHT?',
+  'THE ARENA SHOWS NO MERCY!',
+  'EVERY BOUNCE COULD END A NATIONS JOURNEY!',
+  'PURE CHAOS! PURE DRAMA! PURE SURVIVAL!',
+  'THE CROWD IS GOING ABSOLUTELY WILD!',
+  'WHICH FLAG WILL STAND TALL TODAY?',
+  'THE TENSION IS ABSOLUTELY ELECTRIC!',
+  'ANYTHING CAN HAPPEN IN THE ARENA!',
+  'TWO HUNDRED FLAGS — ONE DESTINY!',
+  'THERE IS NO ESCAPE FROM THE CHAOS!',
+  'THE SPINNING GAP CLAIMS EVERYTHING!',
+  'THIS IS WORLD FLAG SURVIVAL — THE MOST INTENSE GAME ON THE INTERNET!',
+  'THE PHYSICS ENGINE IS ABSOLUTELY RELENTLESS!',
+  'NO SKILLS, NO STRATEGY — JUST SURVIVAL!',
+  'WHO WILL BE CROWNED CHAMPION TODAY?',
+];
+
+export const CTA: string[] = [
+  'IF YOU ARE ENJOYING THE SHOW, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
+  'HEY — YOUR SUPPORT MEANS EVERYTHING — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
+  'ENJOYING WORLD FLAG SURVIVAL? HIT THAT LIKE BUTTON AND SUBSCRIBE FOR MORE!',
+  'DON\'T FORGET TO LIKE, SHARE, AND SUBSCRIBE IF YOU ARE HAVING FUN!',
+  'WE WOULD LOVE YOUR SUPPORT — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
+  'A QUICK REMINDER TO LIKE, SHARE, AND SUBSCRIBE — IT REALLY HELPS US OUT!',
+  'IF YOU ARE LOVING THE CHAOS, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
 ];
 
 const BTNS = [
@@ -193,9 +204,17 @@ export function createCommentaryBar(): CommentaryBar {
   // ── Commentary state ─────────────────────────────────────────────────
 
   const queue: string[] = [];
-  let idleIdx   = 0;
+  let idleIdx    = 0;
   let cycleTimer = 0;
+  let ctaTimer   = 0;
   let fading     = false;
+
+  function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function enqueue(text: string) {
+    queue.push(text);
+    if (cycleTimer > FADE_MS) cycleTimer = CYCLE_MS - FADE_MS; // speed up to next slot
+  }
 
   function showNext() {
     const text = queue.length > 0 ? queue.shift()! : IDLE[idleIdx++ % IDLE.length];
@@ -211,16 +230,19 @@ export function createCommentaryBar(): CommentaryBar {
   return {
     container,
 
-    addMessage(text: string) {
-      queue.push(text);
-      if (cycleTimer > FADE_MS) cycleTimer = CYCLE_MS - FADE_MS;
-    },
+    addMessage: enqueue,
 
     update(ticker: Ticker) {
       cycleTimer += ticker.deltaMS;
-      if (!fading && cycleTimer >= CYCLE_MS - FADE_MS) {
-        fading = true;
+      ctaTimer   += ticker.deltaMS;
+
+      // Fire CTA every 60 seconds
+      if (ctaTimer >= CTA_INTERVAL_MS) {
+        ctaTimer = 0;
+        enqueue(rand(CTA));
       }
+
+      if (!fading && cycleTimer >= CYCLE_MS - FADE_MS) fading = true;
       if (fading) {
         const t = (cycleTimer - (CYCLE_MS - FADE_MS)) / FADE_MS;
         commentText.alpha = Math.max(0, 1 - t);
