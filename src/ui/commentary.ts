@@ -11,8 +11,8 @@ export interface CommentaryBar {
 
 const W      = CONFIG.CANVAS_WIDTH;
 const H      = CONFIG.CANVAS_HEIGHT;
-const BAR_Y  = CONFIG.ARENA_CENTER_Y + CONFIG.ARENA_RADIUS; // 1310 — right at arena bottom
-const BAR_H  = H - BAR_Y;                                   // 610
+const BAR_Y  = CONFIG.ARENA_CENTER_Y + CONFIG.ARENA_RADIUS + 20; // 20px gap below arena
+const BAR_H  = H - BAR_Y;
 
 const COMMENT_H = 160;
 const BTN_Y     = COMMENT_H + 80;
