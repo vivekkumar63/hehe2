@@ -19,3 +19,10 @@ export function speakPriority(text: string): void {
 export function cancelTTS(): void {
   fetch('/clear').catch(() => {});
 }
+
+// Highest priority: viewer chat interactions jump ahead of winner/CTA speech.
+export function speakChat(text: string): void {
+  const clean = text.replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
+  if (!clean) return;
+  fetch('/speak?t=' + encodeURIComponent(clean) + '&p=2').catch(() => {});
+}

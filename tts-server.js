@@ -3,9 +3,14 @@ import fs   from 'fs';
 import path from 'path';
 import cp   from 'child_process';
 import { fileURLToPath } from 'url';
+import { LiveChat } from 'youtube-chat';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 9878;
+
+// Your YouTube channel handle, set once (e.g. '@mychannel'). The server finds whichever
+// stream is live on it. Env vars YT_LIVE_ID / YT_CHANNEL_ID / YT_HANDLE override this.
+const DEFAULT_YT_HANDLE = '@ChaosBallWorld';
 const DIST = path.join(__dirname, 'dist');
 
 const MIME = {
@@ -55,20 +60,31 @@ function _next() {
   setTimeout(() => { speaking = false; _next(); }, ms);
 }
 
-function speak(text, priority = false) {
+// level 0 = normal, 1 = priority (winner, CTA), 2 = viewer chat interaction (highest)
+const MAX_CHAT = 4;
+
+function speak(text, level = 0) {
   const safe = text.replace(/[\r\n]/g, ' ').replace(/'/g, ' ').trim();
   if (!safe) return;
 
-  if (priority) {
-    queue.unshift({ text: safe, priority: true });
-    // Clear stale normal messages behind the priority item
-    for (let i = queue.length - 1; i > 0; i--) {
-      if (!queue[i].priority) queue.splice(i, 1);
+  if (level === 2) {
+    // Chat interactions go ahead of everything queued, FIFO among themselves.
+    if (queue.filter(q => q.level === 2).length >= MAX_CHAT) return;
+    let at = 0;
+    while (at < queue.length && queue[at].level === 2) at++;
+    queue.splice(at, 0, { text: safe, level });
+  } else if (level === 1) {
+    // Behind chat interactions, ahead of the rest; drop stale normal messages.
+    let at = 0;
+    while (at < queue.length && queue[at].level === 2) at++;
+    queue.splice(at, 0, { text: safe, level });
+    for (let i = queue.length - 1; i > at; i--) {
+      if (queue[i].level === 0) queue.splice(i, 1);
     }
   } else {
-    const normalCount = queue.filter(q => !q.priority).length;
+    const normalCount = queue.filter(q => q.level === 0).length;
     if (normalCount >= MAX_NORMAL) return;
-    queue.push({ text: safe, priority: false });
+    queue.push({ text: safe, level });
   }
 
   _next();
@@ -78,17 +94,71 @@ function clearQueue() {
   queue.length = 0;
 }
 
+// ── YouTube live chat → SSE ──────────────────────────────────────────────────
+// Set one of YT_LIVE_ID (video id), YT_CHANNEL_ID or YT_HANDLE (e.g. @mychannel).
+const sseClients = new Set();
+
+function broadcastChat(author, text) {
+  const payload = `data: ${JSON.stringify({ author, text })}\n\n`;
+  for (const res of sseClients) res.write(payload);
+}
+
+function startYouTubeChat() {
+  const id = process.env.YT_LIVE_ID   ? { liveId: process.env.YT_LIVE_ID }
+           : process.env.YT_CHANNEL_ID ? { channelId: process.env.YT_CHANNEL_ID }
+           : (process.env.YT_HANDLE || DEFAULT_YT_HANDLE)
+             ? { handle: process.env.YT_HANDLE || DEFAULT_YT_HANDLE }
+           : null;
+  if (!id) {
+    console.log('[chat] No YT_LIVE_ID / YT_CHANNEL_ID / YT_HANDLE set - live chat disabled');
+    return;
+  }
+  const chat = new LiveChat(id, 1000);
+  chat.on('start', liveId => console.log('[chat] connected to live', liveId));
+  chat.on('end', reason => { console.log('[chat] ended:', reason, '- retrying in 15s'); setTimeout(connect, 15000); });
+  chat.on('error', err => console.error('[chat] error:', err instanceof Error ? err.message : err));
+  chat.on('chat', item => {
+    const text = item.message.map(m => ('text' in m ? m.text : m.emojiText)).join('').trim();
+    if (text) broadcastChat(item.author.name, text);
+  });
+  async function connect() {
+    try {
+      const ok = await chat.start();
+      if (!ok) { console.error('[chat] stream not found - retrying in 15s'); setTimeout(connect, 15000); }
+    } catch (e) {
+      console.error('[chat] start failed:', e instanceof Error ? e.message : e, '- retrying in 15s');
+      setTimeout(connect, 15000);
+    }
+  }
+  connect();
+}
+startYouTubeChat();
+
 // ── HTTP server ───────────────────────────────────────────────────────────────
 http.createServer((req, res) => {
 
-  // TTS speak endpoint: /speak?t=<text>  (add &p=1 for priority)
+  // TTS speak endpoint: /speak?t=<text>  (&p=1 priority, &p=2 chat interaction - highest)
   if (req.url.startsWith('/speak')) {
     const params   = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1));
     const text     = params.get('t') || '';
-    const priority = params.has('p');
-    if (text) speak(text, priority);
+    const level    = params.has('p') ? (Number(params.get('p')) === 2 ? 2 : 1) : 0;
+    if (text) speak(text, level);
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
     res.end('ok');
+    return;
+  }
+
+  // Live chat stream (Server-Sent Events)
+  if (req.url === '/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.write(': connected\n\n');
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
     return;
   }
 

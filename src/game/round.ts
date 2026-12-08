@@ -20,6 +20,9 @@ import { LeaderboardUI } from '../ui/leaderboard-ui';
 import { RecentWinnersWidget } from '../ui/recent-winners';
 import { CommentaryBar } from '../ui/commentary';
 import { EngagementOverlay } from '../ui/engagement';
+import { VoteBanner } from '../ui/vote-banner';
+import { matchCountry } from './country-match';
+import { isGreeting } from './greeting';
 import { RenderLayers } from '../rendering/app';
 import {
   playElimination,
@@ -105,8 +108,14 @@ const START_LINES = [
   'HERE WE GO — WORLD FLAG SURVIVAL IS LIVE!',
 ];
 
+export type VoteResult = 'respawned' | 'already-in' | 'greeted' | 'ignored';
+
+const MAX_NAME_CHARS = 22;
+
 export interface RoundManager {
   startRound(): Promise<void>;
+  /** A viewer typed a chat message: greet them, or respawn the country if it is out. */
+  handleChat(author: string, text: string): VoteResult;
   update(ticker: Ticker): void;
   destroy(): void;
 }
@@ -131,6 +140,7 @@ export function createRoundManager(
   engagementOverlay: EngagementOverlay,
   recentWinners: RecentWinnersWidget,
   commentary: CommentaryBar,
+  voteBanner: VoteBanner,
 ): RoundManager {
   let roundRunning = false;
   let roundNumber = 0;
@@ -160,12 +170,79 @@ export function createRoundManager(
     particles.clear();
   }
 
+  function addBall(country: Country, x: number, y: number, speed: number, dir: number) {
+    const body = Matter.Bodies.circle(x, y, CONFIG.BALL_RADIUS, {
+      restitution: CONFIG.RESTITUTION,
+      friction: CONFIG.FRICTION,
+      frictionAir: CONFIG.FRICTION_AIR,
+      label: country.code,
+    });
+    Matter.Body.setVelocity(body, { x: speed * Math.cos(dir), y: speed * Math.sin(dir) });
+    Matter.World.add(physicsEngine!.engine.world, body);
+
+    const sprite = createBallSprite(country);
+    sprite.setPosition(x, y);
+    layers.balls.addChild(sprite.container);
+    activeBalls.push({ country, body, sprite });
+  }
+
+  // Random spot inside the arena, preferring one clear of other balls.
+  function findRespawnSpot(): { x: number; y: number } {
+    const maxR = (R - CONFIG.BALL_RADIUS * 3) * 0.8;
+    const minDist = CONFIG.BALL_RADIUS * 2;
+    let best: { x: number; y: number } = { x: CX, y: CY };
+    let bestClearance = -1;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const r = maxR * Math.sqrt(Math.random());
+      const a = Math.random() * 2 * Math.PI;
+      const x = CX + r * Math.cos(a);
+      const y = CY + r * Math.sin(a);
+      let clearance = Infinity;
+      for (const b of activeBalls) {
+        clearance = Math.min(clearance, Math.hypot(b.body.position.x - x, b.body.position.y - y));
+      }
+      if (clearance >= minDist) return { x, y };
+      if (clearance > bestClearance) { bestClearance = clearance; best = { x, y }; }
+    }
+    return best;
+  }
+
+  function handleChat(rawAuthor: string, text: string): VoteResult {
+    const author = rawAuthor.length > MAX_NAME_CHARS ? rawAuthor.slice(0, MAX_NAME_CHARS - 1) + '…' : rawAuthor;
+
+    // Greetings work in any game state.
+    if (isGreeting(text)) {
+      voteBanner.show('👋', 'NEW VIEWER', `${author} says hi!`);
+      commentary.addChatMessage(`HI ${author.toUpperCase()}! WELCOME TO THE RACE!`);
+      return 'greeted';
+    }
+
+    if (stateMgr.current !== GameState.BATTLE || !physicsEngine) return 'ignored';
+    const country = matchCountry(text);
+    if (!country) return 'ignored';
+
+    const voted = `${author} voted ${country.name}`;
+    if (activeBalls.some(b => b.country.code === country.code)) {
+      voteBanner.show(country.emoji, 'ALREADY IN THE RACE', voted);
+      commentary.addChatMessage(`${author}, ${country.name} IS ALREADY IN THE RACE!`);
+      return 'already-in';
+    }
+
+    const { x, y } = findRespawnSpot();
+    const speed = CONFIG.MIN_SPEED + Math.random() * (CONFIG.MAX_SPEED - CONFIG.MIN_SPEED);
+    addBall(country, x, y, speed, Math.random() * 2 * Math.PI);
+    hud.setRemaining(activeBalls.length, CONFIG.BALL_COUNT);
+    particles.spawnElimination(x, y);
+    voteBanner.show(country.emoji, 'BACK FROM THE DEAD', voted);
+    commentary.addChatMessage(`${author} BRINGS ${country.name} BACK INTO THE RACE!`);
+    return 'respawned';
+  }
+
   function spawnBalls() {
     const rng = seedrandom(roundNumber.toString());
     globalRng = rng;
     const goldenAngle = 2.399963;
     const safeR = R - CONFIG.BALL_RADIUS * 3;
-    const engine = physicsEngine!;
 
     // Shuffle country order so no country is locked to the same spawn position
     const order = Array.from({ length: CONFIG.BALL_COUNT }, (_, i) => i);
@@ -184,23 +261,7 @@ export function createRoundManager(
       const speed = CONFIG.MIN_SPEED + rng() * (CONFIG.MAX_SPEED - CONFIG.MIN_SPEED);
       const dir = rng() * 2 * Math.PI;
 
-      const body = Matter.Bodies.circle(x, y, CONFIG.BALL_RADIUS, {
-        restitution: CONFIG.RESTITUTION,
-        friction: CONFIG.FRICTION,
-        frictionAir: CONFIG.FRICTION_AIR,
-        label: COUNTRIES[order[i]].code,
-      });
-      Matter.Body.setVelocity(body, {
-        x: speed * Math.cos(dir),
-        y: speed * Math.sin(dir),
-      });
-      Matter.World.add(engine.engine.world, body);
-
-      const country = COUNTRIES[order[i]];
-      const sprite = createBallSprite(country);
-      sprite.setPosition(body.position.x, body.position.y);
-      layers.balls.addChild(sprite.container);
-      activeBalls.push({ country, body, sprite });
+      addBall(COUNTRIES[order[i]], x, y, speed, dir);
     }
   }
 
@@ -367,6 +428,7 @@ export function createRoundManager(
 
   return {
     startRound,
+    handleChat,
     update,
     destroy: cleanup,
   };

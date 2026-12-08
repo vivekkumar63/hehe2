@@ -13,7 +13,8 @@
     "matter-js": "^0.19.0",
     "pixi-filters": "^6.0.0",
     "pixi.js": "^8.0.0",
-    "seedrandom": "^3.0.5"
+    "seedrandom": "^3.0.5",
+    "youtube-chat": "^2.2.0"
   },
   "devDependencies": {
     "@types/matter-js": "^0.19.6",

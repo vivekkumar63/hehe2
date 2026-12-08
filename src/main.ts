@@ -10,11 +10,13 @@ import { createLeaderboardUI } from './ui/leaderboard-ui';
 import { createEngagementOverlay } from './ui/engagement';
 import { createRecentWinnersWidget } from './ui/recent-winners';
 import { createCommentaryBar } from './ui/commentary';
+import { createVoteBanner } from './ui/vote-banner';
 import { createStateManager } from './game/state';
 import { createLeaderboard } from './game/leaderboard';
 import { createRoundManager } from './game/round';
 import { resumeAudioContext } from './audio/sounds';
 import { unlockTTS } from './audio/tts';
+import { connectChat } from './audio/chat';
 
 declare global {
   interface Window {
@@ -42,6 +44,7 @@ async function main() {
   const engagementOverlay = createEngagementOverlay();
   const recentWinners = createRecentWinnersWidget();
   const commentary = createCommentaryBar();
+  const voteBanner = createVoteBanner();
   const stateMgr = createStateManager();
   const leaderboard = createLeaderboard();
 
@@ -54,6 +57,7 @@ async function main() {
   layers.ui.addChild(stageAnnouncer.container);
   layers.ui.addChild(recentWinners.container);
   layers.ui.addChild(commentary.container);
+  layers.ui.addChild(voteBanner.container);
   // winner + engagement + leaderboard go to overlay so they render above all game UI
   layers.overlay.addChild(winnerScreen.container);
   layers.overlay.addChild(engagementOverlay.container);
@@ -64,8 +68,10 @@ async function main() {
   const roundMgr = createRoundManager(
     stateMgr, layers, particles, arenaRenderer,
     hud, elimOverlay, stageAnnouncer, winnerScreen, lbUI, leaderboard,
-    engagementOverlay, recentWinners, commentary,
+    engagementOverlay, recentWinners, commentary, voteBanner,
   );
+
+  const disconnectChat = connectChat(({ author, text }) => roundMgr.handleChat(author, text));
 
   // Single ticker update loop
   function tickerFn(ticker: import('pixi.js').Ticker) {
@@ -79,6 +85,7 @@ async function main() {
     engagementOverlay.update(ticker);
     recentWinners.update(ticker);
     commentary.update(ticker);
+    voteBanner.update(ticker);
     roundMgr.update(ticker);
   }
   app.ticker.add(tickerFn);
@@ -90,6 +97,7 @@ async function main() {
   document.addEventListener('click', resumeAudioContext, { once: true });
   window.addEventListener('beforeunload', () => {
     app.ticker.remove(tickerFn);
+    disconnectChat();
     roundMgr.destroy();
   });
 

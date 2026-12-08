@@ -1,12 +1,13 @@
 // src/ui/commentary.ts
 import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
 import { CONFIG } from '../config';
-import { speak, speakPriority, cancelTTS } from '../audio/tts';
+import { speak, speakPriority, speakChat, cancelTTS } from '../audio/tts';
 
 export interface CommentaryBar {
   container: Container;
   addMessage(text: string): void;
   addPriorityMessage(text: string): void;
+  addChatMessage(text: string): void;
   reset(): void;
   update(ticker: Ticker): void;
   destroy(): void;
@@ -259,6 +260,15 @@ export function createCommentaryBar(): CommentaryBar {
       mode  = 'event';
       timer = 0;
       showText(text, true);
+    },
+
+    // Viewer chat interactions: shown immediately and spoken ahead of everything else.
+    addChatMessage(text: string) {
+      mode  = 'event';
+      timer = 0;
+      commentText.text  = text;
+      commentText.alpha = 1;
+      speakChat(text);
     },
 
     // Called for game events (eliminations, stages, round start).
