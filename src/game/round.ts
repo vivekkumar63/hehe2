@@ -23,6 +23,10 @@ import { EngagementOverlay } from '../ui/engagement';
 import { VoteBanner } from '../ui/vote-banner';
 import { matchCountry } from './country-match';
 import { isGreeting } from './greeting';
+import {
+  createPicker, ELIM_LINES, START_LINES, STAGE_LINES, WINNER_LINES,
+  RESPAWN_LINES, ALREADY_IN_LINES, GREETING_LINES,
+} from './commentary-lines';
 import { RenderLayers } from '../rendering/app';
 import {
   playElimination,
@@ -31,82 +35,19 @@ import {
   resumeAudioContext,
 } from '../audio/sounds';
 
-function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
+const nextElim = createPicker(ELIM_LINES);
+const nextStart = createPicker(START_LINES);
+const nextWinner = createPicker(WINNER_LINES);
+const nextRespawn = createPicker(RESPAWN_LINES);
+const nextAlreadyIn = createPicker(ALREADY_IN_LINES);
+const nextGreeting = createPicker(GREETING_LINES);
+const nextStage: Record<number, () => string> = Object.fromEntries(
+  Object.entries(STAGE_LINES).map(([n, lines]) => [n, createPicker(lines)]),
+);
 
-const ELIM_LINES = [
-  'OH NO! {c} IS OUT!',
-  '{c} HAS BEEN ELIMINATED! THE CROWD IS STUNNED!',
-  'GOODBYE {c}! YOU PUT UP A GREAT FIGHT!',
-  '{c} CRASHES OUT OF THE ARENA!',
-  'DOWN GOES {c}!',
-  '{c} IS DONE! NO COMEBACK FROM THAT!',
-  'AND JUST LIKE THAT, {c} IS GONE!',
-  '{c} BOWS OUT OF WORLD FLAG SURVIVAL!',
-  'THE JOURNEY ENDS FOR {c}!',
-  "COULDN'T SURVIVE THE CHAOS — {c} IS OUT!",
-  'SAY GOODBYE TO {c}!',
-  '{c} HAS FALLEN!',
-  'WHAT A CRUEL TWIST OF FATE FOR {c}!',
-  '{c} — YOUR RACE IS OVER!',
-  'BRUTAL! {c} IS KNOCKED OUT!',
-  'THE CHAOS CLAIMS ANOTHER VICTIM — {c}!',
-  'HEARTBREAK FOR {c}!',
-  "THAT'S ALL FOR {c}!",
-  '{c} IS HISTORY!',
-  'LIGHTS OUT FOR {c}!',
-  '{c} EXITS IN DRAMATIC FASHION!',
-  'THE DREAM IS OVER FOR {c}!',
-  '{c} GIVES IT EVERYTHING — BUT IT IS NOT ENOUGH!',
-  'NO NO NO! {c} IS OUT!',
-  'WHAT A WAY TO GO — {c} IS ELIMINATED!',
-];
-
-const STAGE_LINES: Record<number, string[]> = {
-  10: [
-    'FINAL TEN! THE TENSION IS UNBEARABLE!',
-    'ONLY TEN NATIONS LEFT — THE PRESSURE IS ON!',
-    'TEN SURVIVORS REMAIN! THE CROWD IS ON ITS FEET!',
-    'WE ARE DOWN TO TEN! ANYTHING CAN HAPPEN!',
-  ],
-  5: [
-    'FINAL FIVE! WHO WILL MAKE IT?',
-    "ONLY FIVE REMAIN — IT'S GETTING TENSE!",
-    'THE FINAL FIVE ARE FIGHTING FOR SURVIVAL!',
-    'FIVE LEFT — EVERY SECOND COUNTS NOW!',
-  ],
-  3: [
-    'WE ARE DOWN TO THE FINAL THREE!',
-    'THREE NATIONS LEFT — THE END IS NEAR!',
-    'FINAL THREE! ANYTHING CAN HAPPEN!',
-    'ONLY THREE STANDING — THIS IS INCREDIBLE!',
-  ],
-  2: [
-    'THIS IS IT! ONLY TWO COUNTRIES REMAIN!',
-    'HEAD TO HEAD — THE FINAL SHOWDOWN!',
-    'TWO LEFT! WHO TAKES THE CROWN?',
-    'ONE ON ONE — THE ULTIMATE BATTLE!',
-  ],
-};
-
-const WINNER_LINES = [
-  '{c} WINS WORLD FLAG SURVIVAL!',
-  '{c} IS THE LAST ONE STANDING!',
-  'INCREDIBLE! {c} TAKES IT ALL!',
-  '{c} WINS! WHAT A RACE!',
-  'THE CHAMPION IS {c}!',
-  '{c} SURVIVES THE CHAOS AND CLAIMS VICTORY!',
-  'UNBELIEVABLE! {c} IS YOUR WORLD FLAG SURVIVAL CHAMPION!',
-];
-
-const START_LINES = [
-  'AND WE ARE OFF!',
-  'THE CHAOS HAS BEGUN!',
-  'ONE HUNDRED AND FIFTY NATIONS ENTER — ONLY ONE WILL SURVIVE!',
-  'LET THE MADNESS BEGIN!',
-  "IT'S ANYONE'S RACE!",
-  'THE STARTING GUN HAS FIRED — HOLD ON TIGHT!',
-  'HERE WE GO — WORLD FLAG SURVIVAL IS LIVE!',
-];
+function say(template: string, vars: { c?: string; u?: string }): string {
+  return template.replace('{c}', vars.c ?? '').replace('{u}', vars.u ?? '');
+}
 
 export type VoteResult = 'respawned' | 'already-in' | 'greeted' | 'ignored';
 
@@ -213,7 +154,7 @@ export function createRoundManager(
     // Greetings work in any game state.
     if (isGreeting(text)) {
       voteBanner.show('👋', 'NEW VIEWER', `${author} says hi!`);
-      commentary.addChatMessage(`HI ${author.toUpperCase()}! WELCOME TO THE RACE!`);
+      commentary.addChatMessage(say(nextGreeting(), { u: author.toUpperCase() }));
       return 'greeted';
     }
 
@@ -224,7 +165,7 @@ export function createRoundManager(
     const voted = `${author} voted ${country.name}`;
     if (activeBalls.some(b => b.country.code === country.code)) {
       voteBanner.show(country.emoji, 'ALREADY IN THE RACE', voted);
-      commentary.addChatMessage(`${author}, ${country.name} IS ALREADY IN THE RACE!`);
+      commentary.addChatMessage(say(nextAlreadyIn(), { c: country.name, u: author.toUpperCase() }));
       return 'already-in';
     }
 
@@ -234,7 +175,7 @@ export function createRoundManager(
     hud.setRemaining(activeBalls.length, CONFIG.BALL_COUNT);
     particles.spawnElimination(x, y);
     voteBanner.show(country.emoji, 'BACK FROM THE DEAD', voted);
-    commentary.addChatMessage(`${author} BRINGS ${country.name} BACK INTO THE RACE!`);
+    commentary.addChatMessage(say(nextRespawn(), { c: country.name, u: author.toUpperCase() }));
     return 'respawned';
   }
 
@@ -304,14 +245,14 @@ export function createRoundManager(
       elimOverlay.show(ball.country.name, ball.country.emoji);
       hud.setRemaining(activeBalls.length, CONFIG.BALL_COUNT);
 
-      commentary.addMessage(rand(ELIM_LINES).replace('{c}', ball.country.name));
+      commentary.addMessage(say(nextElim(), { c: ball.country.name }));
 
       stageAnnouncer.checkAndShow(activeBalls.length);
       const stageThresholds = [10, 5, 3, 2];
       if (stageThresholds.includes(activeBalls.length)) {
         playFinalStage();
-        const lines = STAGE_LINES[activeBalls.length];
-        if (lines) commentary.addMessage(rand(lines));
+        const pick = nextStage[activeBalls.length];
+        if (pick) commentary.addMessage(pick());
       }
 
       ball.sprite.playExitAnimation().then(() => ball.sprite.destroy()).catch(() => { /* ignore */ });
@@ -333,7 +274,7 @@ export function createRoundManager(
     leaderboard.recordWin(winner.country.code);
     playVictoryFanfare();
     particles.spawnWinnerConfetti();
-    commentary.addPriorityMessage(rand(WINNER_LINES).replace('{c}', winner.country.name));
+    commentary.addPriorityMessage(say(nextWinner(), { c: winner.country.name }));
     recentWinners.refresh(leaderboard);
 
     await winnerScreen.show(winner.country, roundNumber);
@@ -376,7 +317,7 @@ export function createRoundManager(
       particles.clear();
 
       commentary.reset();
-      commentary.addMessage(rand(START_LINES));
+      commentary.addMessage(nextStart());
 
       stateMgr.transition(GameState.COUNTDOWN);
       await engagementOverlay.show(); // includes 3-2-1-GO! with audio

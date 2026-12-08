@@ -4,7 +4,7 @@ export const CONFIG = {
 
   // Arena
   ARENA_CENTER_X: 540,
-  ARENA_CENTER_Y: 890,
+  ARENA_CENTER_Y: 1006,
   ARENA_RADIUS: 480,
   GAP_DEGREES: 16,
   GAP_ANGLE: Math.PI / 2,        // 90° = bottom in screen space (y increases downward)
@@ -16,15 +16,15 @@ export const CONFIG = {
   RESTITUTION: 0.99,
   FRICTION: 0,
   FRICTION_AIR: 0,
-  MIN_SPEED: 6.8,
-  MAX_SPEED: 13.6,
+  MIN_SPEED: 7.82,
+  MAX_SPEED: 15.64,
   WALL_SEGMENTS: 200,
   WALL_THICKNESS: 10,
 
   // Anti-stuck
   ANTI_STUCK_INTERVAL_MS: 2000,
-  ANTI_STUCK_THRESHOLD: 3.4,
-  ANTI_STUCK_IMPULSE: 8.5,
+  ANTI_STUCK_THRESHOLD: 3.91,
+  ANTI_STUCK_IMPULSE: 9.78,
 
   // Timing (ms)
   COUNTDOWN_DURATION_MS: 4000,

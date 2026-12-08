@@ -14,12 +14,12 @@ interface EliminationEntry {
   life: number;
 }
 
-const MAX_ENTRIES = 5;
+const MAX_ENTRIES = 3;
 const ENTRY_LIFETIME = 6000;
 const ENTRY_H = 50;
 const ENTRY_GAP = 4;
 const LIST_X = 728;
-const LIST_Y = 152;
+const LIST_Y = 236;
 const LIST_W = 344;
 
 export function createEliminationOverlay(): EliminationOverlay {

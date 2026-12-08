@@ -102,6 +102,31 @@ export function createHUD(): HUD {
   survivingText.y = 52;
   container.addChild(survivingText);
 
+  // Call-to-action strip just below the HUD bar
+  const CTA_H = 96;
+  const ctaBg = new Graphics();
+  ctaBg.rect(0, BAR_H, W, CTA_H).fill({ color: 0x020812, alpha: 0.9 });
+  container.addChild(ctaBg);
+
+  const ctaText = new Text({
+    text: 'COMMENT YOUR COUNTRY NAME\nTO BRING IT BACK IN THE RACE',
+    style: new TextStyle({
+      fontFamily: 'Arial Black, Arial, sans-serif',
+      fontSize: 38,
+      fontWeight: 'bold',
+      align: 'center',
+      fill: 0x00ff88,
+      letterSpacing: 1,
+      dropShadow: { color: 0x00aa55, blur: 10, distance: 0, alpha: 0.9, angle: 0 },
+    }),
+  });
+  ctaText.anchor.set(0.5, 0.5);
+  ctaText.x = W / 2;
+  ctaText.y = BAR_H + CTA_H / 2 + 2;
+  const CTA_MAX_W = W - 40;
+  if (ctaText.width > CTA_MAX_W) ctaText.scale.set(CTA_MAX_W / ctaText.width);
+  container.addChild(ctaText);
+
   // Progress bar
   const PB_Y = 106;
   const PB_H = 14;

@@ -11,10 +11,11 @@ export interface RecentWinnersWidget {
 }
 
 const WIDGET_W  = 540;
-const WIDGET_H  = 238;   // 148+238=386 — just above arena top at y=390
+const WIDGET_H  = 170;   // sits under the CTA strip (y 236), beside the eliminations
 const LABEL_H   = 48;
 const SCROLL_H  = WIDGET_H - LABEL_H - 6;
 const ENTRY_H   = 60;
+const RECENT_COUNT = 5;        // how many latest winners the widget scrolls through
 const LOOP_GAP  = SCROLL_H;    // blank pause before loop restarts
 const SPEED     = 46;          // px / s upward
 
@@ -30,7 +31,7 @@ function winsColor(wins: number): number {
 export function createRecentWinnersWidget(): RecentWinnersWidget {
   const container = new Container();
   container.x = 10;
-  container.y = 148;
+  container.y = 236;
   container.visible = false; // hidden until first win is recorded
 
   // Background
@@ -166,7 +167,9 @@ export function createRecentWinnersWidget(): RecentWinnersWidget {
     container,
 
     refresh(lb: Leaderboard) {
-      const top = lb.getTopCountries(200);
+      // Last N round winners, newest first, each with their all-time win count.
+      const { recentWinners, totalWins } = lb.getStats();
+      const top = recentWinners.slice(0, RECENT_COUNT).map(code => ({ code, wins: totalWins[code] ?? 1 }));
       if (top.length === 0) {
         container.visible = false;
         hasEntries = false;

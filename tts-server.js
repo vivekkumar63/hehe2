@@ -117,7 +117,12 @@ function startYouTubeChat() {
   chat.on('start', liveId => console.log('[chat] connected to live', liveId));
   chat.on('end', reason => { console.log('[chat] ended:', reason, '- retrying in 15s'); setTimeout(connect, 15000); });
   chat.on('error', err => console.error('[chat] error:', err instanceof Error ? err.message : err));
+  // The library can re-deliver a message when a poll overlaps the previous one; drop repeats by id.
+  const seenIds = new Set();
   chat.on('chat', item => {
+    if (seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    if (seenIds.size > 2000) seenIds.delete(seenIds.values().next().value);
     const text = item.message.map(m => ('text' in m ? m.text : m.emojiText)).join('').trim();
     if (text) broadcastChat(item.author.name, text);
   });

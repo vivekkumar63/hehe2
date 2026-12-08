@@ -1,6 +1,7 @@
 // src/ui/commentary.ts
 import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
 import { CONFIG } from '../config';
+import { createPicker, IDLE_LINES, CTA_LINES } from '../game/commentary-lines';
 import { speak, speakPriority, speakChat, cancelTTS } from '../audio/tts';
 
 export interface CommentaryBar {
@@ -18,50 +19,16 @@ const H      = CONFIG.CANVAS_HEIGHT;
 const BAR_Y  = CONFIG.ARENA_CENTER_Y + CONFIG.ARENA_RADIUS + 20; // 20px gap below arena
 const BAR_H  = H - BAR_Y;
 
-const COMMENT_H = 160;
-const BTN_Y     = COMMENT_H + 80;
+const COMMENT_H = 120;
+const BTN_Y     = COMMENT_H + 50;
 const BTN_W     = 310;
-const BTN_H     = 250;
+const BTN_H     = 190;
 const BTN_GAP   = 20;
 const BTN_START = (W - (BTN_W * 3 + BTN_GAP * 2)) / 2;
 
 const CYCLE_MS        = 4200;
 const FADE_MS         = 380;
 const CTA_INTERVAL_MS = 60_000;
-
-const IDLE: string[] = [
-  'WHO WILL SURVIVE THE CHAOS TONIGHT?',
-  'THE ARENA SHOWS NO MERCY!',
-  'EVERY BOUNCE COULD END A NATIONS JOURNEY!',
-  'PURE CHAOS! PURE DRAMA! PURE SURVIVAL!',
-  'THE CROWD IS GOING ABSOLUTELY WILD!',
-  'WHICH FLAG WILL STAND TALL TODAY?',
-  'THE TENSION IS ABSOLUTELY ELECTRIC!',
-  'ANYTHING CAN HAPPEN IN THE ARENA!',
-  'ONE HUNDRED AND FIFTY FLAGS — ONE DESTINY!',
-  'THERE IS NO ESCAPE FROM THE CHAOS!',
-  'THE SPINNING GAP CLAIMS EVERYTHING!',
-  'NO SKILLS, NO STRATEGY — JUST SURVIVAL!',
-  'WHO WILL BE CROWNED CHAMPION TODAY?',
-];
-
-const CTA: string[] = [
-  'IF YOU ARE ENJOYING THE SHOW, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
-  'HEY — YOUR SUPPORT MEANS EVERYTHING — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
-  'ENJOYING WORLD FLAG SURVIVAL? HIT THAT LIKE BUTTON AND SUBSCRIBE FOR MORE!',
-  'DON\'T FORGET TO LIKE, SHARE, AND SUBSCRIBE IF YOU ARE HAVING FUN!',
-  'WE WOULD LOVE YOUR SUPPORT — PLEASE LIKE, SHARE, AND SUBSCRIBE!',
-  'A QUICK REMINDER TO LIKE, SHARE, AND SUBSCRIBE — IT REALLY HELPS US OUT!',
-  'IF YOU ARE LOVING THE CHAOS, PLEASE LIKE, SHARE, AND SUBSCRIBE!',
-  'SMASH THAT LIKE BUTTON AND SUBSCRIBE — YOU WILL NOT REGRET IT!',
-  'HIT LIKE, DROP A COMMENT, AND SUBSCRIBE — LET US KNOW WHO YOU ARE ROOTING FOR!',
-  'THIS IS FREE ENTERTAINMENT — ALL WE ASK IS A LIKE AND A SUBSCRIBE!',
-  'TURN ON NOTIFICATIONS SO YOU NEVER MISS A ROUND — AND HIT THAT SUBSCRIBE BUTTON!',
-  'SHARE THIS WITH A FRIEND WHO LOVES CHAOS — AND DON\'T FORGET TO SUBSCRIBE!',
-  'YOUR LIKES AND SHARES KEEP THIS CHANNEL ALIVE — THANK YOU SO MUCH!',
-  'DROP A COMMENT WITH YOUR FAVOURITE COUNTRY AND PLEASE SUBSCRIBE FOR MORE!',
-  'LIKE THE VIDEO, SHARE IT WITH EVERYONE, AND SUBSCRIBE RIGHT NOW!',
-];
 
 const BTNS = [
   { emoji: '👍', label: 'LIKE',      sub: 'Show some love!',    color: 0x1155ff },
@@ -207,7 +174,7 @@ export function createCommentaryBar(): CommentaryBar {
   });
   footer.anchor.set(0.5, 0);
   footer.x = W / 2;
-  footer.y = BTN_Y + BTN_H + 18;
+  footer.y = BTN_Y + BTN_H + 8;
   container.addChild(footer);
 
   // ── Commentary state ─────────────────────────────────────────────────
@@ -221,13 +188,20 @@ export function createCommentaryBar(): CommentaryBar {
   let mode: 'idle' | 'event' = 'idle';
   let timer    = 0;
   let ctaTimer = 0;
-  let idleIdx  = 0;
+  const nextIdle = createPicker(IDLE_LINES);
+  const nextCta  = createPicker(CTA_LINES);
 
-  function rand<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
-
-  function showText(text: string, priority = false) {
+  // Show a line, shrinking it if needed so it never runs off the right edge.
+  function setCommentText(text: string) {
     commentText.text  = text;
     commentText.alpha = 1;
+    commentText.scale.set(1);
+    const maxW = W - commentText.x - 24;
+    if (commentText.width > maxW) commentText.scale.set(maxW / commentText.width);
+  }
+
+  function showText(text: string, priority = false) {
+    setCommentText(text);
     if (priority) speakPriority(text);
     else speak(text);
   }
@@ -235,7 +209,7 @@ export function createCommentaryBar(): CommentaryBar {
   function startIdle() {
     mode  = 'idle';
     timer = 0;
-    showText(IDLE[idleIdx++ % IDLE.length]);
+    showText(nextIdle());
   }
 
   startIdle();
@@ -249,7 +223,6 @@ export function createCommentaryBar(): CommentaryBar {
       mode    = 'idle';
       timer   = 0;
       ctaTimer = 0;
-      idleIdx = 0;
       commentText.text  = '';
       commentText.alpha = 1;
     },
@@ -266,8 +239,7 @@ export function createCommentaryBar(): CommentaryBar {
     addChatMessage(text: string) {
       mode  = 'event';
       timer = 0;
-      commentText.text  = text;
-      commentText.alpha = 1;
+      setCommentText(text);
       speakChat(text);
     },
 
@@ -298,7 +270,7 @@ export function createCommentaryBar(): CommentaryBar {
         ctaTimer = 0;
         mode  = 'event';
         timer = 0;
-        showText(rand(CTA), true); // priority TTS — jumps queue
+        showText(nextCta(), true); // priority TTS — jumps queue
         return;
       }
 

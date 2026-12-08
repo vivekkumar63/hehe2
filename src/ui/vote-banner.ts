@@ -1,22 +1,21 @@
-// src/ui/vote-banner.ts — flash banner: "<viewer> voted <country>"
-import { Container, Graphics, Text, TextStyle, Ticker } from 'pixi.js';
+// src/ui/vote-banner.ts — "<viewer> voted <country>" card under the eliminations.
+// Stays on screen until the next chat interaction replaces it.
+import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 
 export interface VoteBanner {
   container: Container;
   show(emoji: string, note: string, text: string): void;
-  update(ticker: Ticker): void;
   destroy(): void;
 }
 
-interface Entry { emoji: string; note: string; text: string; }
-
-const BANNER_X = 20;
-const BANNER_Y = 152;
-const BANNER_W = 690;
-const BANNER_H = 84;
-const SHOW_MS = 2600;
-const FADE_MS = 250;
-const MAX_QUEUE = 3;
+// Full-width band between the standings/eliminations (end y~400) and the arena top (y 526).
+const BANNER_X = 10;
+const BANNER_Y = 412;
+const BANNER_W = 1060;
+const BANNER_H = 104;
+const PAD = 20;
+const TEXT_X = 150;
+const TEXT_Y = 34;
 
 export function createVoteBanner(): VoteBanner {
   const container = new Container();
@@ -25,77 +24,59 @@ export function createVoteBanner(): VoteBanner {
   container.y = BANNER_Y;
 
   const bg = new Graphics();
-  bg.roundRect(0, 0, BANNER_W, BANNER_H, 10).fill({ color: 0x021018, alpha: 0.94 });
-  bg.setStrokeStyle({ width: 2, color: 0x00ff88, alpha: 0.8 });
-  bg.roundRect(0, 0, BANNER_W, BANNER_H, 10).stroke();
-  bg.roundRect(0, 0, 6, BANNER_H, 3).fill({ color: 0x00ff88 });
+  bg.roundRect(0, 0, BANNER_W, BANNER_H, 12).fill({ color: 0x021018, alpha: 0.96 });
+  bg.setStrokeStyle({ width: 3, color: 0x00ff88, alpha: 0.9 });
+  bg.roundRect(0, 0, BANNER_W, BANNER_H, 12).stroke();
+  bg.roundRect(0, 0, 8, BANNER_H, 4).fill({ color: 0x00ff88 });
   container.addChild(bg);
 
-  const emojiText = new Text({ text: '', style: new TextStyle({ fontSize: 44 }) });
-  emojiText.anchor.set(0, 0.5);
-  emojiText.x = 22;
+  const emojiText = new Text({ text: '', style: new TextStyle({ fontSize: 76 }) });
+  emojiText.anchor.set(0.5, 0.5);
+  emojiText.x = 76;
   emojiText.y = BANNER_H / 2;
 
   const labelText = new Text({
     text: '',
     style: new TextStyle({
       fontFamily: 'Arial Black, Arial, sans-serif',
-      fontSize: 13,
+      fontSize: 20,
+      fontWeight: 'bold',
       fill: 0x00ff88,
-      letterSpacing: 3,
+      letterSpacing: 4,
     }),
   });
-  labelText.x = 92;
-  labelText.y = 10;
+  labelText.x = TEXT_X;
+  labelText.y = 8;
 
   const mainText = new Text({
     text: '',
     style: new TextStyle({
       fontFamily: 'Arial Black, Arial, sans-serif',
-      fontSize: 26,
+      fontSize: 50,
       fontWeight: 'bold',
       fill: 0xffffff,
-      letterSpacing: 1,
+      wordWrap: true,
+      wordWrapWidth: BANNER_W - TEXT_X - PAD,
+      lineHeight: 56,
+      dropShadow: { color: 0x00ff88, blur: 14, distance: 0, alpha: 0.6, angle: 0 },
     }),
   });
-  mainText.x = 92;
-  mainText.y = 36;
+  mainText.x = TEXT_X;
+  mainText.y = TEXT_Y;
   container.addChild(emojiText, labelText, mainText);
-
-  const queue: Entry[] = [];
-  let life = 0;
-
-  function display(e: Entry) {
-    emojiText.text = e.emoji;
-    labelText.text = e.note;
-    mainText.text = e.text;
-    life = SHOW_MS;
-    container.alpha = 0;
-    container.visible = true;
-  }
 
   return {
     container,
 
-    // text is built with the viewer name, e.g. "Sam voted INDIA".
     show(emoji, note, text) {
-      const entry = { emoji, note, text };
-      if (!container.visible) display(entry);
-      else if (queue.length < MAX_QUEUE) queue.push(entry);
-    },
-
-    update(ticker) {
-      if (!container.visible) return;
-      life -= ticker.deltaMS;
-      if (life > SHOW_MS - FADE_MS) container.alpha = (SHOW_MS - life) / FADE_MS;
-      else if (life < FADE_MS) container.alpha = Math.max(0, life / FADE_MS);
-      else container.alpha = 1;
-
-      if (life <= 0) {
-        const next = queue.shift();
-        if (next) display(next);
-        else container.visible = false;
-      }
+      emojiText.text = emoji;
+      labelText.text = note;
+      mainText.text = text;
+      // Shrink long text so it always fits inside the card.
+      mainText.scale.set(1);
+      const maxH = BANNER_H - TEXT_Y - PAD;
+      if (mainText.height > maxH) mainText.scale.set(maxH / mainText.height);
+      container.visible = true;
     },
 
     destroy: () => container.destroy({ children: true }),

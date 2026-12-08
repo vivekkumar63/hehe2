@@ -85,7 +85,6 @@ async function main() {
     engagementOverlay.update(ticker);
     recentWinners.update(ticker);
     commentary.update(ticker);
-    voteBanner.update(ticker);
     roundMgr.update(ticker);
   }
   app.ticker.add(tickerFn);
